@@ -1887,6 +1887,15 @@ k    target      target X / Z     control   target 13/19, N = L / 2L   target 5/
 - The X sector limits the target: X's threshold is 0.41-0.67% below Z's. The
   control's is above the target's, by 0.58% at `k = 0` and 0.02% at
   `k = 10`.
+- Per logical (the target's two windings per sector, `hub_x_bit_failures`,
+  `hub_z_bit_failures`): near each sector's 13/19 crossing the horizontal
+  winding fails 1.33-1.64 times as often as the vertical at `L = 5`,
+  1.09-1.19 at 7 and 9, and within 6% at 13 and 19 (previous convention:
+  within 4% at every `L`). The cause is in the decoder, not identified; its
+  fixed tie-break order (-x first) is a candidate. Most of the 5/7 to 7/13
+  drop is in the horizontal logicals (X: -0.38 to -0.48%, against -0.13 to
+  +0.03% for vertical); at 13/19 the two logicals of a sector cross within
+  0.05%. 7-19% of a sector's failing trials flip both windings.
 - The first 25 values per gap, centred on the initial scans' `L = 5-9` fits,
   sat 0.15-0.33% above the target's threshold. The fine bands (Section
   4.6.6), set from those values' 13/19 crossings interpolated in `log P`,
