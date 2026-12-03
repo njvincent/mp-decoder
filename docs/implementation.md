@@ -1337,7 +1337,8 @@ Scan scripts (`jobs/` holds shell scripts only). Local runs call the driver dire
 | --- | --- |
 | `jobs/cnot_primitive_xz_hub_full_scan.sh` | Slurm array over `(repeat, L, p, N)` for the cluster, same design and output layout (`OUTPUT_DIR`, default `results/cnot_primitive_xz/p_2q/hub`; `P2_RATIO = 1`): `GAP_ROUNDS` and `L_LIST` (lists, default `0 1 2 5 10` and `5 7 9 13 19`; each gap, and within it the sizes `L <= 13` and `L > 13`, is submitted as its own array with its own default grid, chunking, and time limit; `MAX_CONCURRENT` applies per array), `CNOT_COUNTS` as multiples of `d = L` (default `L 2L`), `d = L` always, `OUT_ADJ=_rep<r>` when repeating, and a fixed 10^5 trials per point (`STOP_MODE=trials`; `capped` with `ACC_ERRORS` and `STOP_COUNT` remains available). Each point's 10^5 trials are split into `NREPEATS` tasks (default 2 when every `L <= 13`, 4 otherwise; files `_rep<r>`, summed by the loader), each on 16 CPUs: 24 tasks per `p` value (16 for `L <= 13`, 8 for `L = 19`), so a gap's default grid is 888-1224 tasks (over 1000 for every gap but `k = 10`) and all five 5376; under a per-user job limit, submit gaps separately and pass only new values in `P_LIST`. (The previous-convention scan used 4 and 8 tasks of 8 CPUs.) Time limit per task: 3 h (`L <= 13`) or 8 h, scaled with the trials and threads per task if those are changed, at most 36 h; `SBATCH_TIMELIMIT` overrides. On RCC the slowest task (`k = 10`, `N = 2L`) took 59 min at `L = 13` and 2.3 h at `L = 19`, against estimates of 75 min and 3.1 h from local timings. Default `p` grids have two parts. First, 25 values around each gap's initial-scan estimate `c` (the degree-2 fit over `L = 5, 7, 9`, Section 5.2.11, rounded to 0.02%: 1.48, 1.84, 2.08, 2.26, 2.36% for `k = 0, 1, 2, 5, 10`): 0.02% steps over `c ± 0.2%` plus `c ± 0.3%` and `± 0.5%`. Second, two fine bands at 0.02% steps set from the 13/19 crossings of those 25 values (Section 5.2.12; interpolated in `log P`, `N = L` and `2L`): one from 0.14% below the lowest target or X crossing to 0.14% above the highest, and one likewise around the Z crossings. The target, X and Z then each have 5 points on each side within ±0.1% of their crossings (at least 4 if a crossing moves by up to 0.06%), and the fine steps run continuously from the X band to the Z band: 1.04-1.98%, 1.36-2.34%, 1.56-2.40%, 1.80-2.60%, 2.00-2.68% for `k = 0, 1, 2, 5, 10`. That makes 37-51 values per gap (224 in all); grids of different gaps overlap only partly. Other `k` (including 3) need `P_LIST`. To extend an existing scan, pass only the new points in `P_LIST`, because resubmitting a default grid reruns every point; e.g. `L_LIST=19 GAP_ROUNDS="0 1 2 5 10"` adds `L = 19` on the full grids. |
 | `jobs/cnot_primitive_xz_hub_initial_scan.sh` | Coarse initial scan that locates a new gap's threshold: for each gap in `GAPS` (default `0 1 2 5 10`) it submits `jobs/cnot_primitive_xz_hub_full_scan.sh` with `L = 5, 7, 9`, `N = L`, 12 values of `p` from 0.6% to 3.5% (around a coarse local probe of the current convention: `k = 1` crosses at 1.6-1.8% for `L = 5, 7, 9`, memory at 2-3%), and 1000 hub failures or 10^4 trials per point. Its jobs and logs are named `cnot_primitive_xz_hub_initial_scan`, with one point per task on 4 CPUs and a 30 min limit (set through `SBATCH_JOB_NAME`, `SBATCH_OUTPUT`, `SBATCH_ERROR`, `SBATCH_TIMELIMIT`); the slowest default point was estimated at about 8 min and took under 5 min on RCC. Results go to `results/cnot_primitive_xz/p_2q/hub/k_<k>/NL/`; `hub_initial_scan_summary(root, k)` in `notebooks/analysis_utils.py` then gives A's failure probability per `(L, p)` and sector, the pairwise crossings of consecutive sizes (last + to - sign change), `p_c` from the largest pair, and a suggested `P_LIST` (0.5, 0.65, and 1.5 `p_c`, plus steps of about 7.5% of `p_c` over 0.8-1.25 `p_c`) as a ready scan command. On the existing (previous-convention) data it gives 0.349% (`k = 0`), 0.521% (`k = 1`, `L = 11/13`), and 0.540% (`k = 3`). Current-convention results: Section 5.2.11. |
-| `jobs/cnot_primitive_xz_hub_large_L_test.sh` | Larger-`L` test of the drift of the hub crossings (Section 5.2.12) at one gap: for each size in `L_LIST` (default `27 39`) it submits `jobs/cnot_primitive_xz_hub_full_scan.sh` with `GAP_ROUNDS=5`, `N = L`, a fixed 10^5 trials per point, and 0.02% steps over 1.76-2.14% (20 values at both sizes), one array per size. A power law through the 5/7, 7/13 and 13/19 crossings puts the target's 19/27 and 27/39 crossings at 1.97% and 1.93% (13/19: 2.04%), or at 1.92% and 1.81% if the drift does not slow. The target and X have at least 4 values on each side within ±0.1% of their 19/27 crossings in either case or if the drift stops, and so does the target's 27/39 crossing unless the drift does not slow. Results go to `results/cnot_primitive_xz/p_2q/hub_large_L/k_5/NL/`; the `L = 19` data are the full scan's, whose grid has every value but 1.78%. Jobs and logs are named `cnot_primitive_xz_hub_large_L_test` (`SBATCH_JOB_NAME`, `SBATCH_OUTPUT`, `SBATCH_ERROR`, `SBATCH_TIMELIMIT`). Tasks run on 16 CPUs: 10 of 10^4 trials per point at `L = 27` and 20 of 5000 at `L = 39` (200 and 400 tasks), with limits of 5 h and 10 h scaled with the trials and threads per task (at most 36 h). A trial took 1.3, 5.5 and 27 CPU-s at `L = 19, 27, 39` on 8 local threads (`p = 1.94%`); scaled by RCC's 2.5 CPU-s at `L = 19`, that is about 11 and 53 CPU-s on RCC, 1.9 h and 4.6 h per task, and 5,900 and 29,000 CPU-h in all. Other sizes need `NREPEATS` and `SBATCH_TIMELIMIT`, other gaps `P_LIST`. |
+| `jobs/cnot_primitive_xz_hub_large_L_test.sh` | Larger-`L` test of the drift of the hub crossings (Section 5.2.12; results in Section 5.2.13) at one gap: for each size in `L_LIST` (default `27 39`) it submits `jobs/cnot_primitive_xz_hub_full_scan.sh` with `GAP_ROUNDS=5`, `N = L`, a fixed 10^5 trials per point, and 0.02% steps over 1.76-2.14% (20 values at both sizes), one array per size. A power law through the 5/7, 7/13 and 13/19 crossings puts the target's 19/27 and 27/39 crossings at 1.97% and 1.93% (13/19: 2.04%), or at 1.92% and 1.81% if the drift does not slow. The target and X have at least 4 values on each side within ±0.1% of their 19/27 crossings in either case or if the drift stops, and so does the target's 27/39 crossing unless the drift does not slow. Results go to `results/cnot_primitive_xz/p_2q/hub_large_L/k_5/NL/`; the `L = 19` data are the full scan's, whose grid has every value but 1.78%. Jobs and logs are named `cnot_primitive_xz_hub_large_L_test` (`SBATCH_JOB_NAME`, `SBATCH_OUTPUT`, `SBATCH_ERROR`, `SBATCH_TIMELIMIT`). Tasks run on 16 CPUs: 10 of 10^4 trials per point at `L = 27` and 20 of 5000 at `L = 39` (200 and 400 tasks), with limits of 5 h and 10 h scaled with the trials and threads per task (at most 36 h). A trial took 1.3, 5.5 and 27 CPU-s at `L = 19, 27, 39` on 8 local threads (`p = 1.94%`); scaled by RCC's 2.5 CPU-s at `L = 19`, that is about 11 and 53 CPU-s on RCC, 1.9 h and 4.6 h per task, and 5,900 and 29,000 CPU-h in all. On RCC it took 10.2 and 46 CPU-s per trial (medians), 1.8 h and 4.0 h per task (longest 2.4 h and 5.0 h), and 5,650 and 25,900 CPU-h. Other sizes need `NREPEATS` and `SBATCH_TIMELIMIT`, other gaps `P_LIST`. |
+| `jobs/cnot_primitive_xz_hub_buffer_depth_test.sh` | Coarse test of whether a deeper buffer stops the drift of the hub crossings (Section 5.2.13): for each depth factor `c` in `DEPTH_FACTORS` (default `1.5 2 3`) and each size in `L_LIST` (default `5 7 9 13 19 27`; `L = 39` runs if listed) it submits `jobs/cnot_primitive_xz_hub_full_scan.sh` with `ZVAL = ceil(c log_1.5 L)` (`c = 1.5`: Z = 6, 8, 9, 10, 11, 13, 14; `c = 2`: 8, 10, 11, 13, 15, 17, 19; `c = 3`: 12, 15, 17, 19, 22, 25, 28), `GAP_ROUNDS=5`, `N = L` and a fixed `TOTAL_TRIALS` per point (default 2 * 10^4), one array per `(L, c)`; everything else is the full scan's. Grid: 1.76, 1.86, 1.96, 2.06, 2.14% at every size, plus 2.26, 2.36, 2.46, 2.56% for `L <= 19`. Every value has default-depth data (full scan, large-L test), which is not rerun. Results go to `results/cnot_primitive_xz/p_2q/hub_buffer_depth/k_5/NL/` (file names carry `_Z<depth>`); jobs and logs are named `cnot_primitive_xz_hub_buffer_depth_test`. A trial costs about `Z / Z_default` times the default depth's (8 local threads, `c = 2`: 2.6, 10.7 and 53 CPU-s at `L = 19, 27, 39`, against 1.3, 5.5 and 27). Tasks run on 16 CPUs, one per point for `L <= 19`, 2 of 10^4 trials at `L = 27` and 4 of 5000 at `L = 39`, with limits of twice the RCC default-depth median scaled by `Z / Z_default` and the trials and threads per task (at least 1 h, at most 36 h; 16 h at `L = 39`, `c = 2`). By default 165 tasks and about 2,700 CPU-h, two thirds at `L = 27` (about 4.9 h per task at `c = 3`); `L = 39` adds 60 tasks and about 7,800 CPU-h. Other sizes need `NREPEATS` and `SBATCH_TIMELIMIT`, other gaps `P_LIST`. |
 | `jobs/cnot_primitive_xz_memory_full_scan.sh` | Memory reference under the same noise model: Slurm array over `(repeat, L, p, T)` with `SCHEDULE=memory`, `T = c d` (`T_MULTIPLES`, default `1 2`), `L = 5-13`, 13 values of `p` (0.9%, 1.2%, 1.4-2.3% in 0.1% steps, 2.7%, around the Stage-1 estimate of 1.77% under the previous convention, not yet re-centered), and a fixed 10^5 trials per point, one task per point on 4 CPUs; time limit 1 h (`L <= 13`) or 3 h, scaled like the hub full scan (the slowest point was estimated at about 22 min at `L = 13`, 80 min at `L = 19`; on RCC the `L <= 13` tasks took at most 15 min). Writes `results/cnot_primitive_xz/p_2q/memory/T<c>d/`. |
 
 #### 4.6.7 Kernel and overhead
@@ -1879,8 +1880,9 @@ k    target      target X / Z     control   target 13/19, N = L / 2L   target 5/
 - The crossings fall with size: leaving out `L = 9`, the target's falls by
   0.26-0.36% from 5/7 to 7/13 and by 0.14-0.19% from 7/13 to 13/19
   (previous convention: level or rising, -0.01 to +0.17% in its `p` from 5/7
-  to 13/19). The drift slows but has not stopped, so the large-`L` threshold
-  lies below these fits.
+  to 13/19). The drift slows up to 13/19 but has not stopped, so the
+  large-`L` threshold lies below these fits; at `k = 5` it speeds up again
+  at `L = 27, 39` (Section 5.2.13).
 - Fits over `L = 5-19` in the same window fail: for the target and both
   sectors `p_c` sits at the upper window edge (29 of 30 fits), with
   `chi2/dof` 17-200; the control's is interior but as poor (66-182).
@@ -1909,6 +1911,58 @@ k    target      target X / Z     control   target 13/19, N = L / 2L   target 5/
 - Settling time (own Z, `N = 2L`, `L = 19`): 18, 18, 15, 12, 11 rounds for
   `k = 0, 1, 2, 5, 10` (previous convention: 16, 16, 15, 12, 11).
 - The memory reference has not been run under this convention.
+
+#### 5.2.13 Hub at larger sizes, current convention
+
+Data: `results/cnot_primitive_xz/p_2q/hub_large_L/k_5/NL/`
+(`jobs/cnot_primitive_xz_hub_large_L_test.sh` on RCC; its cost is in the
+script table of Section 4.6.6). Analysis: the "Larger sizes, current
+convention" section of `notebooks/cnot_primitive_xz_hub_analysis.ipynb`.
+
+Settings: `k = 5`, `N = L`, `L = 27, 39`, 20 values of `p` at 0.02% steps
+over 1.76-2.14%, a fixed 10^5 trials per point (ten tasks of 10^4 at
+`L = 27`, twenty of 5000 at `L = 39`, 16 CPUs each). `L = 5-19` are the full
+scan's (Section 5.2.12), whose grid lacks 1.78%.
+
+Crossings (%) with 68% intervals from resampling the binomial counts; `< 1.76`
+means the larger size fails more often at every test value, `> 2.14` less
+often:
+
+~~~text
+            13/19    19/27                   27/39
+target      2.040    1.802 (1.795-1.806)     < 1.76
+target X    1.938    1.761 (< 1.76-1.771)    < 1.76
+target Z    2.465    > 2.14                  1.847 (1.837-1.910)
+control     2.185    2.044 (2.037-2.051)     1.791 (1.788-1.825)
+~~~
+
+- The crossings fall faster instead of settling. The target's fell 0.16%
+  from 7/13 to 13/19 and 0.24% from 13/19 to 19/27 (0.32% and 0.65% per unit
+  of `ln L_eff`, `L_eff = sqrt(L_1 L_2)`). A power law through its 5/7, 7/13
+  and 13/19 crossings had predicted 1.973% and 1.930% for 19/27 and 27/39
+  (`p_inf = 1.854%`), and a drift linear in `ln L_eff` 1.924% and 1.810%.
+  The control's crossing, level from 7/13 to 13/19, falls by 0.14% and then
+  0.25%.
+- At 1.76% (86% of the target's 13/19 crossing) the target's error rate falls
+  by 27% from `L = 13` to 19 and by 5% from 19 to 27, and rises by 35% from
+  27 to 39. Per CNOT, `Lambda` is 1.26, 1.11 and 1.01 over 13-19, 19-27 and
+  27-39; over 27-39 it is below 1 from 1.90% up.
+- The two windings of each sector fail equally often at `L = 27, 39`
+  (horizontal/vertical 0.99-1.04 at 1.94%), so the small sizes' asymmetry
+  (Section 5.2.12) does not drive the drop.
+- The `L = 13, 19` fits of Section 5.2.12 therefore overestimate the
+  large-`L` threshold, at `k = 5` by more than 0.26%. Up to `L = 39` there is
+  no crossing above 1.76%, and the data do not show whether this decoder has
+  a threshold under this noise. Other gaps are untested above `L = 19`.
+- Untested explanations: the buffer depth (`Z = ceil(log_1.5 L)` is Lake's
+  numerical choice; his threshold theorem needs a depth polylogarithmic in
+  `L` that grows near threshold, `docs/lake_2025_simulated_confinement.md`),
+  tested by `jobs/cnot_primitive_xz_hub_buffer_depth_test.sh` (not yet
+  run); or the decoder itself under
+  measurement-dominated noise (`q = p`, single-qubit data noise `0.1p`),
+  which the memory at these sizes would separate from the gates. Under the
+  previous convention (`q` a tenth of the gate rate) the crossings stayed
+  level or rose up to `L = 19`.
 
 ## 6. Validation and Operational Caveats
 

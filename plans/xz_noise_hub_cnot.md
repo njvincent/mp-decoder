@@ -18,7 +18,9 @@ Under the current convention, the hub initial scans (`k = 0, 1, 2, 5, 10`,
 `L = 5-9`) are done: `docs/implementation.md` Section 5.2.11. The hub full
 scan is done, with fine bands that fill the fit regions; its thresholds come
 from fits over `L = 13, 19`, because the crossings still drift with size
-(Section 5.2.12).
+(Section 5.2.12). A test at `L = 27, 39` (`k = 5`, `N = L`) finds the drift
+speeding up, with no crossing above 1.76%, so those fits overestimate the
+large-`L` threshold (Section 5.2.13).
 
 Stage 1 adds both error sectors, depolarizing data noise, and noisy CNOT
 rounds. Stage 2 adds the hub circuit and the target's per-gate error rate,
