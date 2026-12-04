@@ -20,7 +20,9 @@ scan is done, with fine bands that fill the fit regions; its thresholds come
 from fits over `L = 13, 19`, because the crossings still drift with size
 (Section 5.2.12). A test at `L = 27, 39` (`k = 5`, `N = L`) finds the drift
 speeding up, with no crossing above 1.76%, so those fits overestimate the
-large-`L` threshold (Section 5.2.13).
+large-`L` threshold (Section 5.2.13). Deeper buffers remove most of that
+drop up to `L = 27` but hurt small sizes; the best depth grows faster than
+`log_1.5 L` (Section 5.2.14).
 
 Stage 1 adds both error sectors, depolarizing data noise, and noisy CNOT
 rounds. Stage 2 adds the hub circuit and the target's per-gate error rate,
