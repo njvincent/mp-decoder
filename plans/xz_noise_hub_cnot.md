@@ -22,7 +22,9 @@ from fits over `L = 13, 19`, because the crossings still drift with size
 speeding up, with no crossing above 1.76%, so those fits overestimate the
 large-`L` threshold (Section 5.2.13). Deeper buffers remove most of that
 drop up to `L = 27` but hurt small sizes; the best depth grows faster than
-`log_1.5 L` (Section 5.2.14).
+`log_1.5 L` (Section 5.2.14). A longer cleanup changes nothing (Section
+5.2.15). The drift analysis is in
+`notebooks/cnot_primitive_xz_hub_drift_analysis.ipynb`.
 
 Stage 1 adds both error sectors, depolarizing data noise, and noisy CNOT
 rounds. Stage 2 adds the hub circuit and the target's per-gate error rate,
@@ -421,7 +423,9 @@ Stage 2:
 8. `notebooks/analysis_utils.py`: loader, target and per-block rates, decay
    fit, `Lambda` regression, reuse of the finite-size fit; the analysis
    notebooks `notebooks/cnot_primitive_xz_hub_analysis.ipynb` (initial and
-   full scans of every gap) and `notebooks/cnot_primitive_xz_memory_analysis.ipynb`.
+   full scans of every gap), `notebooks/cnot_primitive_xz_hub_drift_analysis.ipynb`
+   (the drift of the crossings at `k = 5`: larger sizes, buffer depth, cleanup
+   time) and `notebooks/cnot_primitive_xz_memory_analysis.ipynb`.
 9. Scans:
    - done (local): `k = 1`, `N = L, 2L`, `L = 5-13`, `p = 0.3-0.9%`;
    - done: initial scans at `k = 0, 3` (local) and `k = 2, 5, 10` (RCC),
