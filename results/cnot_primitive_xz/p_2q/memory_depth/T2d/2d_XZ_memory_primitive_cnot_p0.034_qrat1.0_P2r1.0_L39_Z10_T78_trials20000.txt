@@ -1,0 +1,52 @@
+### data ###
+Ft = 0.40195000000000003
+cleanup_failures = 745
+fail_rate = 0.59805
+failures = 11961
+hub_and_partner_failure_trials = 0
+hub_cleanup_failures = 745
+hub_failures = 11961
+hub_x_bit_failures = [4367, 4453]
+hub_x_failures = 7256
+hub_z_bit_failures = [4524, 4545]
+hub_z_failures = 7422
+partner_cleanup_failures = 0
+partner_count = 0
+partner_failure_trials = 0
+partner_failures = 0
+partner_failures_by_index = Int64[]
+partner_trials = 0
+partner_x_failures = 0
+partner_x_failures_by_index = Int64[]
+partner_z_failures = 0
+partner_z_failures_by_index = Int64[]
+trials = 20000
+wall_seconds = 1599.642234802246
+workers = 16
+
+### params ###
+CLEANUP_TIME = 78
+CNOT_RULE = "primitive"
+GATE_MODE = "cnot"
+L = 39
+MEMORY_ROUNDS = 78
+P2_RATIO = 1.0
+STOP_COUNT = "any"
+TRACK_FRAMES = false
+Z = 10
+driver = "cnot_primitive_xz.jl"
+julia_threads = 16
+max_trials = 20000
+noise_model = "p = two-qubit gate error rate: two-qubit depolarizing p2 = P2_RATIO p after each CNOT (each Pauli p2/15); single-qubit depolarizing p1 = 0.1p (X,Y,Z each p1/3); measurement flips q = QRAT p"
+p = 0.034
+p1 = 0.0034000000000000002
+p2 = 0.034
+q = 0.034
+qrat = 1.0
+r = 3
+schedule = "memory"
+seed = 8436654684825403928
+stop_mode = "trials"
+synch = true
+total_rounds = 78
+trial_parallel = true
