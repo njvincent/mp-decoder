@@ -22,8 +22,13 @@ from fits over `L = 13, 19`, because the crossings still drift with size
 speeding up, with no crossing above 1.76%, so those fits overestimate the
 large-`L` threshold (Section 5.2.13). Deeper buffers remove most of that
 drop up to `L = 27` but hurt small sizes; the best depth grows faster than
-`log_1.5 L` (Section 5.2.14). A longer cleanup changes nothing (Section
-5.2.15). The drift analysis is in
+`log_1.5 L` (Section 5.2.14), to about `L / 2` above `L = 13`; a depth
+linear in `L` halves the target's drop from 13/19 to 19/27, and X's
+crossing is about level at `Z = ceil(0.75 L)` up to 19/27 (Section 5.2.16).
+At `L = 39` the best depth is flat over 0.5-0.77 `L`, and at a depth near
+`L / 2` the target's crossings from 13/19 to 27/39 are 2.13, 2.03, 1.97% and
+X's 2.05, 1.99, 1.94%: the drift slows but does not stop (Section 5.2.17). A
+longer cleanup changes nothing (Section 5.2.15). The drift analysis is in
 `notebooks/cnot_primitive_xz_hub_drift_analysis.ipynb`.
 
 Stage 1 adds both error sectors, depolarizing data noise, and noisy CNOT
@@ -424,8 +429,8 @@ Stage 2:
    fit, `Lambda` regression, reuse of the finite-size fit; the analysis
    notebooks `notebooks/cnot_primitive_xz_hub_analysis.ipynb` (initial and
    full scans of every gap), `notebooks/cnot_primitive_xz_hub_drift_analysis.ipynb`
-   (the drift of the crossings at `k = 5`: larger sizes, buffer depth, cleanup
-   time) and `notebooks/cnot_primitive_xz_memory_analysis.ipynb`.
+   (the drift of the crossings at `k = 5`: larger sizes, buffer depth, linear
+   depth, cleanup time) and `notebooks/cnot_primitive_xz_memory_analysis.ipynb`.
 9. Scans:
    - done (local): `k = 1`, `N = L, 2L`, `L = 5-13`, `p = 0.3-0.9%`;
    - done: initial scans at `k = 0, 3` (local) and `k = 2, 5, 10` (RCC),
