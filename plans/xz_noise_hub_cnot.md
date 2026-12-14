@@ -27,8 +27,12 @@ linear in `L` halves the target's drop from 13/19 to 19/27, and X's
 crossing is about level at `Z = ceil(0.75 L)` up to 19/27 (Section 5.2.16).
 At `L = 39` the best depth is flat over 0.5-0.77 `L`, and at a depth near
 `L / 2` the target's crossings from 13/19 to 27/39 are 2.13, 2.03, 1.97% and
-X's 2.05, 1.99, 1.94%: the drift slows but does not stop (Section 5.2.17). A
-longer cleanup changes nothing (Section 5.2.15). The drift analysis is in
+X's 2.05, 1.99, 1.94%: the drift slows but does not stop (Section 5.2.17). The
+memory, with no CNOT, falls the same way at the default depth and is level
+near 2.87% at a depth that grows with `L`, so the drift is the decoder's
+window under this noise; at those depths the hub's target and X cross at 70%
+of the memory's crossing (Section 5.2.18). A longer cleanup changes nothing
+(Section 5.2.15). The drift analysis is in
 `notebooks/cnot_primitive_xz_hub_drift_analysis.ipynb`.
 
 Stage 1 adds both error sectors, depolarizing data noise, and noisy CNOT

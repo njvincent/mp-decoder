@@ -1342,7 +1342,7 @@ Scan scripts (`jobs/` holds shell scripts only). Local runs call the driver dire
 | `jobs/cnot_primitive_xz_hub_cleanup_time_test.sh` | Coarse test of whether a longer ideal cleanup changes the hub crossings (Sections 5.2.12-5.2.14; results in Section 5.2.15: 890 CPU-h on RCC for the default grid, and 480 CPU-h for the `P_LIST` runs that add 2.26-2.56% at `L = 27`): for each cleanup factor `f` in `CLEANUP_FACTORS` (default `4 8`), depth factor `c` in `DEPTH_FACTORS` (default `1`, the default depth) and size in `L_LIST` (default `5 7 9 13 19 27`; `L = 39` runs if listed) it submits `jobs/cnot_primitive_xz_hub_full_scan.sh` with `CLEANUP_TIME = ceil(f L)` (default `2L`, not rerun), `ZVAL = ceil(c log_1.5 L)`, `GAP_ROUNDS=5`, `N = L` and a fixed `TOTAL_TRIALS` per point (default 2 * 10^4), one array per `(L, c, f)`, on the buffer-depth test's grid, task sizes and limits. Results go to `results/cnot_primitive_xz/p_2q/hub_cleanup_time/cleanup_<f>L/k_5/NL/` (one directory per `f`, since file names do not carry the cleanup time); jobs and logs are named `cnot_primitive_xz_hub_cleanup_time_test`. Cleanup stops once both buffers are empty, so only trials whose hub cleanup is unfinished after `2L` rounds can change, and run time stays about the default's: at the default depth over 1.76-2.14% these are at most 8.5e-4 of trials for `L <= 19`, 4e-4 to 2.9e-3 at `L = 27` and 2.3e-3 to 1.4e-2 at `L = 39`, below the 1.7e-3 standard error of a 6% rate over 2 * 10^4 trials for `L <= 27`; with deeper buffers up to 3.1e-2 (`L = 5`, `c = 3`, where `Z = 12 > 2L`). At `c = 1` each `f` is 55 tasks and about 440 CPU-h; `L = 39` adds 20 tasks and about 1,300 CPU-h per `f`. |
 | `jobs/cnot_primitive_xz_hub_linear_depth_test.sh` | Coarse test of a buffer depth that grows linearly with `L` (Section 5.2.14; results in Section 5.2.16, 2,950 CPU-h on RCC; `L = 39` in Section 5.2.17, 16,700 CPU-h): for each slope `a` in `DEPTH_SLOPES` (default `0.5 0.75`) and each size in `L_LIST` (default `5 7 9 13 19 27`; `L = 39` runs if listed) it submits `jobs/cnot_primitive_xz_hub_full_scan.sh` with `ZVAL = max(ceil(log_1.5 L), ceil(a L))`, never shallower than the default (`a = 0.5`: Z = 4, 5, 6, 7, 10, 14, 20 at `L = 5-39`; `a = 0.75`: 4, 6, 7, 10, 15, 21, 30), `GAP_ROUNDS=5`, `N = L` and a fixed `TOTAL_TRIALS` per point (default 2 * 10^4), one array per `(L, a)`, on the buffer-depth test's 12-value grid (1.76-2.86%) with its task sizes and limits. A depth the buffer-depth test already ran on that grid (`L <= 27`) is skipped unless `P_LIST` is set, so by default `a = 0.5` runs `L = 19, 27` and `a = 0.75` runs `L = 7, 9, 27`; a depth two slopes share is submitted once. Results go to `results/cnot_primitive_xz/p_2q/hub_linear_depth/k_5/NL/` (file names carry `_Z<depth>`); jobs and logs are named `cnot_primitive_xz_hub_linear_depth_test`. By default 84 tasks and about 2,900 CPU-h, over 90% at `L = 27`; `L = 39` adds 48 tasks per slope, about 6,200 CPU-h at `a = 0.5` and 9,300 CPU-h at `a = 0.75` (8 and 12 h per task). |
 | `jobs/cnot_primitive_xz_memory_full_scan.sh` | Memory reference under the same noise model: Slurm array over `(repeat, L, p, T)` with `SCHEDULE=memory`, `T = c d` (`T_MULTIPLES`, default `1 2`), `L = 5-13`, 13 values of `p` (0.9%, 1.2%, 1.4-2.3% in 0.1% steps, 2.7%, around the Stage-1 estimate of 1.77% under the previous convention, not yet re-centered), and a fixed 10^5 trials per point, one task per point on 4 CPUs; time limit 1 h (`L <= 13`) or 3 h, scaled like the hub full scan (the slowest point was estimated at about 22 min at `L = 13`, 80 min at `L = 19`; on RCC the `L <= 13` tasks took at most 15 min). Writes `results/cnot_primitive_xz/p_2q/memory/T<c>d/`. |
-| `jobs/cnot_primitive_xz_memory_depth_test.sh` | Memory depth test under the current convention (not yet run): whether the memory, with no CNOT, shows the hub's fall of the crossings with size and its need for a depth that grows with `L` (Sections 5.2.13-5.2.17). For each size in `L_LIST` (default `5 7 9 13 19 27 39`) it submits `jobs/cnot_primitive_xz_memory_full_scan.sh` once per depth, with `ZVAL` at the hub tests' depths: the default `ceil(log_1.5 L)` and `max(ceil(log_1.5 L), ceil(a L))` for each slope `a` in `DEPTH_SLOPES` (default `0.5 0.75`), a depth two rules share submitted once (16 depths over `L = 5-39`). One block, `T = 2d` noisy rounds (`T_MULTIPLES`, default `2`), the default `2d` ideal cleanup, single-qubit noise `0.1p` and `q = p`; 17 values of `p`, 1.8-3.4% in 0.1% steps, at every size and depth (a local probe put the crossings near 3.0-3.1% at 5/9 and 9/13 and below 3% at 19/27 and 27/39); a fixed `TOTAL_TRIALS` per point (default 2 * 10^4), one task per point (`NREPEATS`), 4 CPUs for `L <= 27` and 16 above. Limits: three times an RCC cost estimate (the probe's local time per trial at `p = 3%` times the hub's RCC/local ratio, 1.75: 0.03, 0.10, 0.33 and 1.2 CPU-s per trial at `L = 13, 19, 27, 39` at the default depth, scaled by `Z / Z_default`), at least 1 h, at most 36 h. Results go to `results/cnot_primitive_xz/p_2q/memory_depth/T<c>d/` (file names carry `_Z<depth>` and `_T<rounds>`); jobs and logs are named `cnot_primitive_xz_memory_depth_test`. By default 272 tasks and about 900 CPU-h, three quarters at `L = 39`. |
+| `jobs/cnot_primitive_xz_memory_depth_test.sh` | Memory depth test under the current convention (results in Section 5.2.18, 817 CPU-h on RCC): whether the memory, with no CNOT, shows the hub's fall of the crossings with size and its need for a depth that grows with `L` (Sections 5.2.13-5.2.17). For each size in `L_LIST` (default `5 7 9 13 19 27 39`) it submits `jobs/cnot_primitive_xz_memory_full_scan.sh` once per depth, with `ZVAL` at the hub tests' depths: the default `ceil(log_1.5 L)` and `max(ceil(log_1.5 L), ceil(a L))` for each slope `a` in `DEPTH_SLOPES` (default `0.5 0.75`), a depth two rules share submitted once (16 depths over `L = 5-39`). One block, `T = 2d` noisy rounds (`T_MULTIPLES`, default `2`), the default `2d` ideal cleanup, single-qubit noise `0.1p` and `q = p`; 17 values of `p`, 1.8-3.4% in 0.1% steps, at every size and depth (a local probe put the crossings near 3.0-3.1% at 5/9 and 9/13 and below 3% at 19/27 and 27/39); a fixed `TOTAL_TRIALS` per point (default 2 * 10^4), one task per point (`NREPEATS`), 4 CPUs for `L <= 27` and 16 above. Limits: three times an RCC cost estimate (the probe's local time per trial at `p = 3%` times the hub's RCC/local ratio, 1.75: 0.03, 0.10, 0.33 and 1.2 CPU-s per trial at `L = 13, 19, 27, 39` at the default depth, scaled by `Z / Z_default`), at least 1 h, at most 36 h. Results go to `results/cnot_primitive_xz/p_2q/memory_depth/T<c>d/` (file names carry `_Z<depth>` and `_T<rounds>`); jobs and logs are named `cnot_primitive_xz_memory_depth_test`. By default 272 tasks and about 900 CPU-h, three quarters at `L = 39`. |
 
 #### 4.6.7 Kernel and overhead
 
@@ -1840,7 +1840,7 @@ k    target 5/7          target 7/9          target X 5/7, 7/9   target Z 5/7, 7
   0.25% below at `k = 10` (previous convention, full scan: 0.05-0.08%).
 - The control crosses above the target for `k <= 2`, with it at `k = 5`, and
   below it at `k = 10`.
-- The memory reference has not been run under this convention.
+- The memory reference under this convention is in Section 5.2.18.
 - The full-scan default grids (Section 4.6.6) are centered on degree-2 fits
   over `L = 5, 7, 9` (window: grid values from 0.4% below the 7/9 crossing to
   0.4% above the 5/7 crossing): 1.471(21), 1.846(28), 2.077(31), 2.253(40),
@@ -1913,7 +1913,7 @@ k    target      target X / Z     control   target 13/19, N = L / 2L   target 5/
   about 4% for `k >= 1`.
 - Settling time (own Z, `N = 2L`, `L = 19`): 18, 18, 15, 12, 11 rounds for
   `k = 0, 1, 2, 5, 10` (previous convention: 16, 16, 15, 12, 11).
-- The memory reference has not been run under this convention.
+- The memory reference under this convention is in Section 5.2.18.
 
 #### 5.2.13 Hub at larger sizes, current convention
 
@@ -1964,8 +1964,10 @@ control     2.185    2.044 (2.037-2.051)     1.791 (1.788-1.825)
   Sections 5.2.14, 5.2.16 and 5.2.17 (a depth near `L / 2` removes most of the
   drop up to `L = 39`, but not all); the cleanup, tested in Section 5.2.15 (no
   effect); or the decoder itself under measurement-dominated noise (`q = p`,
-  single-qubit data noise `0.1p`), which the memory at these sizes would
-  separate from the gates. Under the previous convention (`q` a tenth of the
+  single-qubit data noise `0.1p`) rather than the gates. The memory, with no
+  CNOT, falls the same way at the default depth and is level at a depth that
+  grows with `L` (Section 5.2.18), so the drop is the decoder's window under
+  this noise, not the gates'. Under the previous convention (`q` a tenth of the
   gate rate) the crossings stayed level or rose up to `L = 19`.
 
 #### 5.2.14 Hub buffer depth, current convention
@@ -2168,6 +2170,66 @@ a = 0.75  30     2.053   2.017   2.009   1.988   2.612   2.607   2.340   2.406
 - Not yet tested: sizes above 39, which would show whether X's crossing
   levels off (it falls by 0.02-0.05% per step at 27/39), and a longer cleanup
   at these depths.
+
+#### 5.2.18 Memory depth, current convention
+
+Data: `results/cnot_primitive_xz/p_2q/memory_depth/T2d/`
+(`jobs/cnot_primitive_xz_memory_depth_test.sh` on RCC, 817 CPU-h, 272 tasks).
+Analysis: the "Memory" section of
+`notebooks/cnot_primitive_xz_hub_drift_analysis.ipynb`.
+
+Settings: one block, `T = 2d` noisy rounds and the default `2d` ideal
+cleanup, single-qubit noise `0.1p` and `q = p` (the hub's rounds without a
+CNOT); `L = 5, 7, 9, 13, 19, 27, 39` on 17 values of `p` (1.8-3.4% in 0.1%
+steps), 2 * 10^4 trials per point, at the hub tests' depths: the default
+(`Z = 4, 5, 6, 7, 8, 9, 10`), `a = 0.5` (`Z = 4, 5, 6, 7, 10, 14, 20`) and
+`a = 0.75` (`Z = 4, 6, 7, 10, 15, 21, 30`). The block fails when either
+sector does; crossings use Section 5.2.17's cut (7/8 of 15/16 for the block,
+of 3/4 for a sector). Crossings (%); their 68% intervals are ±0.02-0.05%
+for the block at the linear depths and up to 0.18% elsewhere:
+
+~~~text
+                  7/13    13/19   19/27   27/39
+block  default    2.977   2.755   2.533   2.278
+       a = 0.5    2.977   2.860   2.777   2.854
+       a = 0.75   2.880   2.904   2.900   2.865
+X      default    2.954   2.731   2.508   2.402
+       a = 0.5    2.954   2.889   2.772   2.791
+       a = 0.75   2.832   2.964   2.850   2.869
+Z      default    3.026   2.802   2.602   2.329
+       a = 0.5    3.026   2.847   2.786   2.885
+       a = 0.75   2.975   2.859   2.916   2.869
+~~~
+
+- At the default depth the memory's crossings fall as the hub's do: the
+  block's by 0.22-0.26% per step, to 0.93, 0.85 and 0.77 of its 7/13
+  crossing, against the hub target's 0.92 and 0.81 (then below 1.76%) and
+  X's 0.93 and 0.85 (Section 5.2.14). With no CNOT, the drift at the default
+  depth is the decoder's window under this noise, not the gates'.
+- At a depth that grows with `L` the memory's crossings are level: at
+  `a = 0.75` the block's are 2.88, 2.90, 2.90, 2.87% from 7/13 to 27/39,
+  within their intervals (at 2.9% the block fails in 0.093-0.097 of trials
+  at every `L` from 13 to 39); at `a = 0.5` they dip to 2.78% at 19/27 and
+  return to 2.85%. At 27/39 the two slopes give 2.85-2.87% for the block,
+  2.79-2.87% for X and 2.87-2.89% for Z.
+- The memory's best depth is also near `L / 2`: of the three depths, the
+  lowest block error rate at every value from 2.0% to 2.8% is at `a = 0.5`'s
+  `Z = 7, 10, 14, 20` for `L = 13, 19, 27, 39` (0.51-0.54 `L`). From 2.2% to
+  2.8% the default depth is 1.3-1.8 times worse at `L = 27` and 2.0-3.3
+  times at 39, and `a = 0.75` 2-31% worse at `L = 19-39` (3-23% at 39, where
+  the hub's depths from 19 to 30 agree within 4%, Section 5.2.17).
+- What the CNOT adds: at `a = 0.75` and 27/39 the hub's target (2.02%) and
+  X (1.99%) cross at 70% of the memory's 2.87%, and its Z (2.61%) at 91%.
+  From 13/19 to 27/39 the hub's X falls by 2.6% of its value and its target
+  by 7%; the memory's block falls by 1.3% and its X by 3.2%, but its
+  crossings move by up to 5% between neighbouring pairs, with 68% intervals
+  1.5-4% of the value wide. Whether the hub's residual drift is the
+  decoder's or the CNOT's is not resolved.
+- Unfinished cleanups: at 2.9%, at most 0.5% at the linear depths and 1.1%
+  at the default depth (`L = 39`); at 3.4%, up to 2.5-3.7% at `L = 39`.
+- Not yet tested: 10^5 trials per point on 2.6-3.1% at `a = 0.75` for
+  `L = 19-39` (about 700 CPU-h), which would test for a residual drift of the
+  hub's size; `L = 55` (about 850 CPU-h at `a = 0.5`); `T = d`.
 
 ## 6. Validation and Operational Caveats
 
