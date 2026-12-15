@@ -1,0 +1,238 @@
+--- a/cnot_primitive_xz.jl
++++ b/cnot_primitive_xz.jl
+@@ -183,6 +183,10 @@
+     ip1::Vector{Int}
+     unif_edges::Array{Float64,3}   # L x L x 2 uniform draws
+     unif_sites::Matrix{Float64}    # L x L uniform draws
++    vx::BitMatrix                  # circuit mode: vertex (Z-check) ancilla X frame
++    vz::BitMatrix                  # vertex ancilla Z frame
++    fx::BitMatrix                  # plaquette (X-check) ancilla X frame
++    fz::BitMatrix                  # plaquette ancilla Z frame
+ end
+ 
+ function KernelContext(L::Int, Z::Int, r::Int)
+@@ -193,6 +197,7 @@
+         [mod1(i + 1, L) for i in 1:L],
+         zeros(L, L, 2),
+         zeros(L, L),
++        falses(L, L), falses(L, L), falses(L, L), falses(L, L),
+     )
+ end
+ 
+@@ -461,6 +466,25 @@
+     st = sec.state
+     st.old_synds .= st.new_synds
+     get_synds!(st.new_synds, st.errors)
++    flip_and_insert!(sec, q, ctx, rng)
++end
++
++"""
++    insert_outcomes!(sector, outcomes, q, ctx, rng)
++
++Circuit mode: as `measure_and_insert!`, but the syndrome is the ancilla outcome
++array from `extract_circuit!` instead of `get_synds` of the error array.
++"""
++function insert_outcomes!(sec::Sector, outcomes::BitMatrix, q, ctx::KernelContext, rng::AbstractRNG)
++    st = sec.state
++    st.old_synds .= st.new_synds
++    copyto!(st.new_synds, outcomes)
++    flip_and_insert!(sec, q, ctx, rng)
++end
++
++"""Outcome flips with probability q, RG cycle, and insertion of the syndrome change."""
++function flip_and_insert!(sec::Sector, q, ctx::KernelContext, rng::AbstractRNG)
++    st = sec.state
+     if q > 0
+         rand!(rng, ctx.unif_sites)
+         st.new_synds .⊻= ctx.unif_sites .< q
+@@ -570,6 +594,81 @@
+     return nothing
+ end
+ 
++# Circuit-level syndrome extraction (NOISE_MODEL=circuit). Layer l = 1..4
++# visits each check's N, W, E, S edge (Fowler et al. 2012, zig-zag order).
++
++"""Edge visited in layer l by the Z-check at vertex (i, j): N, W, E, S."""
++@inline function vertex_layer_edge(i, j, l, ctx::KernelContext)
++    l == 1 && return i, j, 2
++    l == 2 && return ctx.im1[i], j, 1
++    l == 3 && return i, j, 1
++    return i, ctx.im1[j], 2
++end
++
++"""Edge visited in layer l by the X-check at plaquette (i, j) (lower-left corner): N, W, E, S."""
++@inline function plaquette_layer_edge(i, j, l, ctx::KernelContext)
++    l == 1 && return i, ctx.ip1[j], 1
++    l == 2 && return i, j, 2
++    l == 3 && return ctx.ip1[i], j, 2
++    return i, j, 1
++end
++
++"""
++    extract_circuit!(block, p, q, ctx, rng)
++
++One noisy extraction round of both sectors: a Z-check ancilla per vertex (CNOT
++data -> ancilla) and an X-check ancilla per plaquette (CNOT ancilla -> data),
++layers 1..4, every CNOT followed by two-qubit depolarizing noise p (each Pauli
++p/15). Frames propagate as `x_t ^= x_c`, `z_c ^= z_t`, so faults on the
++ancillas spread to later data qubits of the same check (hooks). The X-sector
++outcome is the vertex ancillas' X frame, the Z-sector outcome the plaquette
++ancillas' Z frame; outcome flips, RG cycle and insertion follow as in
++`measure_and_insert!`. With p = 0 the outcomes equal `get_synds` of both error
++arrays and no extraction draws are made.
++"""
++function extract_circuit!(b::LogicalBlock, p, q, ctx::KernelContext, rng::AbstractRNG)
++    L = ctx.L
++    x = b.x.state.errors
++    z = b.z.state.errors
++    vx, vz, fx, fz = ctx.vx, ctx.vz, ctx.fx, ctx.fz
++    fill!(vx, false); fill!(vz, false); fill!(fx, false); fill!(fz, false)
++    u = ctx.unif_edges
++    for l in 1:4
++        p > 0 && rand!(rng, u)
++        @inbounds for j in 1:L, i in 1:L
++            # Z-check at vertex (i, j): control = data, target = ancilla
++            ei, ej, ea = vertex_layer_edge(i, j, l, ctx)
++            di, dj, da = dual_edge(ei, ej, ea, L)
++            vx[i, j] ⊻= x[ei, ej, ea]
++            z[di, dj, da] ⊻= vz[i, j]
++            v = u[i, j, 1]
++            if p > 0 && v < p
++                pc, pt = two_qubit_pauli(min(floor(Int, 15 * (v / p)), 14) + 1)
++                PAULI_HAS_X[pc + 1] && (x[ei, ej, ea] ⊻= true)
++                PAULI_HAS_Z[pc + 1] && (z[di, dj, da] ⊻= true)
++                PAULI_HAS_X[pt + 1] && (vx[i, j] ⊻= true)
++                PAULI_HAS_Z[pt + 1] && (vz[i, j] ⊻= true)
++            end
++            # X-check at plaquette (i, j): control = ancilla, target = data
++            ei, ej, ea = plaquette_layer_edge(i, j, l, ctx)
++            di, dj, da = dual_edge(ei, ej, ea, L)
++            x[ei, ej, ea] ⊻= fx[i, j]
++            fz[i, j] ⊻= z[di, dj, da]
++            v = u[i, j, 2]
++            if p > 0 && v < p
++                pc, pt = two_qubit_pauli(min(floor(Int, 15 * (v / p)), 14) + 1)
++                PAULI_HAS_X[pc + 1] && (fx[i, j] ⊻= true)
++                PAULI_HAS_Z[pc + 1] && (fz[i, j] ⊻= true)
++                PAULI_HAS_X[pt + 1] && (x[ei, ej, ea] ⊻= true)
++                PAULI_HAS_Z[pt + 1] && (z[di, dj, da] ⊻= true)
++            end
++        end
++    end
++    insert_outcomes!(b.x, vx, q, ctx, rng)
++    insert_outcomes!(b.z, fz, q, ctx, rng)
++    return nothing
++end
++
+ """
+     apply_transversal_cnot!(control, target)
+ 
+@@ -833,12 +932,14 @@
+ # =============================================================================
+ 
+ struct SimParams
+-    p1::Float64            # single-qubit depolarizing total (0.1p)
++    p1::Float64            # single-qubit depolarizing total (P1_RATIO p)
+     q::Float64
+     p2::Float64
+     gate_mode::Symbol      # :cnot or :idle
+     rule::Symbol           # :primitive
+     cleanup_time::Int
++    noise_model::Symbol    # :hybrid or :circuit
++    p_ext::Float64         # circuit mode: extraction CNOT error rate (p)
+ end
+ 
+ """
+@@ -988,7 +1089,11 @@
+             apply_two_qubit_depolarizing!(cb, tb, params.p2, ctx, rng)
+         end
+         for id in live
+-            measure_block!(pool[cs.slot[id]], params.q, ctx, rng)
++            if params.noise_model === :circuit
++                extract_circuit!(pool[cs.slot[id]], params.p_ext, params.q, ctx, rng)
++            else
++                measure_block!(pool[cs.slot[id]], params.q, ctx, rng)
++            end
+         end
+         for id in cs.retire_at[tau]
+             r = cleanup_and_readout!(pool[cs.slot[id]], params.cleanup_time, ctx, rng)
+@@ -1064,9 +1169,13 @@
+     track_frames::Bool = false        # logical-frame snapshots (own-fault counts)
+     seed::UInt64 = rand(RandomDevice(), UInt64)
+     verbose::Bool = false
++    noise_model::Symbol = :hybrid     # :hybrid (data + outcome noise) or :circuit (extraction circuit)
++    p1_ratio::Union{Nothing,Float64} = nothing   # nothing: 0.1 (hybrid) or 0 (circuit)
+ end
+ 
+-p1_of(cfg::XZConfig) = cfg.p / 10
++p1_ratio_of(cfg::XZConfig) = cfg.p1_ratio === nothing ? (cfg.noise_model === :circuit ? 0.0 : 0.1) : cfg.p1_ratio
++# p/10 for the default ratio keeps hybrid runs bit-identical (p * 0.1 != p / 10 for some p)
++p1_of(cfg::XZConfig) = p1_ratio_of(cfg) == 0.1 ? cfg.p / 10 : cfg.p * p1_ratio_of(cfg)
+ q_of(cfg::XZConfig) = cfg.p * cfg.qrat
+ p2_of(cfg::XZConfig) = cfg.p * cfg.p2_ratio
+ 
+@@ -1077,6 +1186,8 @@
+     cfg.qrat >= 0 && q_of(cfg) <= 1 || error("q = p * QRAT must lie in [0, 1]")
+     cfg.p2_ratio >= 0 && p2_of(cfg) <= 1 || error("p2 = p * P2_RATIO must lie in [0, 1]")
+     cfg.r > 0 || error("r must be positive")
++    cfg.noise_model in (:hybrid, :circuit) || error("NOISE_MODEL must be hybrid or circuit")
++    p1_ratio_of(cfg) >= 0 && p1_of(cfg) <= 1 || error("p1 = p * P1_RATIO must lie in [0, 1]")
+     cfg.gate_mode in (:cnot, :idle) || error("GATE_MODE must be cnot or idle")
+     cfg.rule === :primitive || error("only CNOT_RULE=primitive is implemented")
+     cfg.cleanup_time >= 0 || error("cleanup time must be nonnegative")
+@@ -1100,7 +1211,8 @@
+ function simulate(cfg::XZConfig)
+     validate(cfg)
+     cs = compile_schedule(cfg.schedule)
+-    params = SimParams(p1_of(cfg), q_of(cfg), p2_of(cfg), cfg.gate_mode, cfg.rule, cfg.cleanup_time)
++    params = SimParams(p1_of(cfg), q_of(cfg), p2_of(cfg), cfg.gate_mode, cfg.rule, cfg.cleanup_time,
++                       cfg.noise_model, cfg.p)
+     budget = cfg.stop_mode == "failures" ? cfg.acc_errors : cfg.max_trials
+     workers = cfg.trial_parallel ? max(1, min(nthreads(), budget)) : 1
+     fail_quota = split_quota(cfg.stop_mode == "trials" ? 0 : cfg.acc_errors, workers)
+@@ -1205,7 +1317,11 @@
+         "r" => cfg.r,
+         "GATE_MODE" => String(cfg.gate_mode),
+         "CNOT_RULE" => String(cfg.rule),
+-        "noise_model" => "p = two-qubit gate error rate: two-qubit depolarizing p2 = P2_RATIO p after each CNOT (each Pauli p2/15); single-qubit depolarizing p1 = 0.1p (X,Y,Z each p1/3); measurement flips q = QRAT p",
++        "NOISE_MODEL" => String(cfg.noise_model),
++        "P1_RATIO" => p1_ratio_of(cfg),
++        "noise_model" => cfg.noise_model === :circuit ?
++            "circuit: N,W,E,S extraction CNOTs each followed by two-qubit depolarizing p (each Pauli p/15); transversal CNOTs by p2 = P2_RATIO p; single-qubit depolarizing p1 = P1_RATIO p per round; outcome flips q = QRAT p" :
++            "p = two-qubit gate error rate: two-qubit depolarizing p2 = P2_RATIO p after each CNOT (each Pauli p2/15); single-qubit depolarizing p1 = P1_RATIO p (X,Y,Z each p1/3); measurement flips q = QRAT p",
+         "total_rounds" => s.last_round,
+         "CLEANUP_TIME" => cfg.cleanup_time,
+         "stop_mode" => cfg.stop_mode,
+@@ -1259,8 +1375,10 @@
+     stop_adj = cfg.stop_mode == "trials" ? "_trials$(cfg.max_trials)" :
+                cfg.stop_mode == "failures" ? "$(fail_tag)$(cfg.acc_errors)" :
+                "$(fail_tag)$(cfg.acc_errors)cap$(cfg.max_trials)"
++    model_adj = (cfg.noise_model === :circuit ? "_circ" : "") *
++                (p1_ratio_of(cfg) == (cfg.noise_model === :circuit ? 0.0 : 0.1) ? "" : "_P1r$(p1_ratio_of(cfg))")
+     return "2d_XZ_$(s.name)_$(cfg.rule)_$(cfg.gate_mode)_p$(round(cfg.p, sigdigits=4))" *
+-           "_qrat$(cfg.qrat)_P2r$(cfg.p2_ratio)_L$(cfg.L)_Z$(cfg.Z)$(sched_adj)$(stop_adj).txt"
++           "_qrat$(cfg.qrat)_P2r$(cfg.p2_ratio)$(model_adj)_L$(cfg.L)_Z$(cfg.Z)$(sched_adj)$(stop_adj).txt"
+ end
+ 
+ # =============================================================================
+@@ -1300,7 +1418,11 @@
+     frames_env = lowercase(strip(get(env, "TRACK_FRAMES", "auto")))
+     track_frames = frames_env == "auto" ? name == "hub" : parse(Bool, frames_env)
+     seed = haskey(env, "SEED") ? parse(UInt64, env["SEED"]) : rand(RandomDevice(), UInt64)
++    noise_model = Symbol(lowercase(strip(get(env, "NOISE_MODEL", "hybrid"))))
++    p1_ratio = haskey(env, "P1_RATIO") ? parse(Float64, env["P1_RATIO"]) : nothing
+     return XZConfig(
++        noise_model=noise_model,
++        p1_ratio=p1_ratio,
+         L=L, Z=Z,
+         p=parse(Float64, get(env, "PVAL", "0.01")),
+         qrat=parse(Float64, get(env, "QRAT", "1")),
+@@ -1323,7 +1445,7 @@
+ 
+ function main()
+     cfg = config_from_env()
+-    println("cnot_primitive_xz.jl: schedule=$(cfg.schedule.name), L=$(cfg.L), Z=$(cfg.Z), ",
++    println("cnot_primitive_xz.jl: noise=$(cfg.noise_model), schedule=$(cfg.schedule.name), L=$(cfg.L), Z=$(cfg.Z), ",
+             "p=$(cfg.p), p1=$(p1_of(cfg)), q=$(q_of(cfg)), p2=$(p2_of(cfg)), gate=$(cfg.gate_mode), ",
+             "rounds=$(cfg.schedule.last_round), cleanup=$(cfg.cleanup_time), ",
+             "stop=$(cfg.stop_mode) on $(cfg.stop_count) failures, threads=$(nthreads())")
