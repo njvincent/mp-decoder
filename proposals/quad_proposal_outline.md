@@ -15,7 +15,7 @@ text.
 | Headings numbered 1-4, used verbatim; template bullets and tips omitted | Section headings below |
 | At most 1,000 words of body text; word count at the end | Budget below (~950) |
 | Well-educated non-expert reader; jargon-free; few acronyms | One acronym (CNOT), defined once; every technical term defined once (table below) |
-| §1: the question(s) your mentor's work addresses; high-level problem; what is known; gap; broader significance; how your piece contributes | §1, points 1-6; point 5 names Prof. Jiang's project and states your question |
+| §1: the question(s) your mentor's work addresses; high-level problem; what is known; gap; broader significance; how your piece contributes | §1, points 1-6; point 5 states the project's broad question (yours and [collaborator]'s, supervised by Prof. Jiang) and this year's research question |
 | §2: your specific contributions; tasks; methods and tools; analysis; anticipated outcomes | §2, ¶1-¶5 |
 | §2: timeline of the major phases, with milestones for each, covering Autumn, Winter, Spring; Winter applicants summarize Autumn; 10-13 h/week | §2 ¶1 (10 h/week), ¶2 (Autumn), ¶3-¶4 (phases and milestones; week numbers are not required) |
 | §2: time away from campus; human subjects (IRB) | Not applicable; see the checklist |
@@ -47,6 +47,10 @@ are inferred from its text.
 - §1's chain from faulty checks to combining past rounds ("Because the
   measurements themselves can be faulty, the decoder combines evidence from
   successive rounds"). It now introduces decoder memory (§1 point 2).
+- The ownership framing: "This project investigates whether..." (§1) and
+  "under Professor Jiang's supervision" (§2). The project is yours and
+  [collaborator]'s, and Prof. Jiang supervises it; it is not part of a larger
+  group project (§1 point 5).
 - The project question's two criteria, "effective error suppression and
   manageable classical resource costs", now in plain words ("reliable and
   cheap", §1 point 5). They match the two parts of this year's question, so
@@ -72,8 +76,8 @@ are inferred from its text.
 
 | September 18 version | Likely weakness | Winter version |
 | --- | --- | --- |
-| A universal gate set in one year: CNOT, Hadamard, injection, distillation, T gate, analytical bounds | Not credible for the grant period; Autumn covered part of its Winter plan and opened a question that fills the rest of the year | The CNOT under realistic noise only, with no stretch goal or outlook sentence: Spring is full, and the rest of the gate set appears only as Prof. Jiang's project (§1 point 5) |
-| States the project question, but [2] "establishes a different local architecture" with no stated gap | A non-expert cannot tell what is unknown | Prof. Jiang's broad question, then one specific question and why it is open |
+| A universal gate set in one year: CNOT, Hadamard, injection, distillation, T gate, analytical bounds | Not credible for the grant period; Autumn covered part of its Winter plan and opened a question that fills the rest of the year | The CNOT under realistic noise only, with no stretch goal or outlook sentence: Spring is full, and the rest of the gate set appears only in the project's broad question (§1 point 5) |
+| States the project question, but [2] "establishes a different local architecture" with no stated gap | A non-expert cannot tell what is unknown | The project's broad question, then this year's specific question and why it is open |
 | "buffered message-passing", "Monte Carlo", "buffer depth", "matched ... final readout conditions", injection, distillation, T gate | The template warns that technical language counts against the applicant | One acronym; every term defined once |
 | Methods as a list of what is varied | Says what changes, not what is learned | Each measurement tied to the part of the question it answers |
 | Activities per quarter, no milestones | The template asks for milestones for each phase | Phases with milestones |
@@ -157,9 +161,10 @@ One paragraph, ~220 words.
      neutral-atom processors already perform it³.
    - But it copies errors between the two logical qubits, mixing the error
      histories that a local decoder must sort out using only local information.
-   - Prof. Jiang's project asks whether error correction can stay local,
-     reliable and cheap while a quantum computer computes, not just while it
-     stores information. My piece is its first step, the transversal CNOT.
+   - Under Prof. Jiang's supervision, [collaborator] and I are asking whether
+     error correction can stay local, reliable and cheap while a quantum
+     computer computes, not just while it stores information. Our first step
+     is the transversal CNOT.
    - State the research question here, as one sentence, and describe
      realistic noise⁴ inline where it first appears. To our knowledge it is
      open.
@@ -170,11 +175,19 @@ One paragraph, ~220 words.
 
 *Note:*
 
-- The template asks §1 to introduce "the research topic or question(s) that
-  your faculty mentor's work addresses (and to which you hope to contribute)",
-  so the sentence on Prof. Jiang's project is required. It describes the
-  project only; it does not claim that the group has already built such
-  decoders.
+- Who owns the project. The template asks §1 for "the research topic or
+  question(s) that your faculty mentor's work addresses (and to which you
+  hope to contribute)", and §2 for "your specific contributions to your
+  faculty mentor's research". This is generic wording. Research he
+  supervises counts as his work, so the template does not require a larger
+  group project, and no sentence about his group's wider research is needed.
+  - Present the project as yours and [collaborator]'s under his supervision,
+    as the September version did ("This project investigates...").
+  - Naming [collaborator] here tells the reader who "we" is in §2-§4.
+  - It also shows your role. Prof. Jiang called it "the [cellular automaton]
+    project that you're working on", with you "doing all the simulations and
+    thinking about the designs". He also said a "leading or important role"
+    is what strengthens your applications (transcript §7).
 - Selub et al., checked in the paper:
   - Their operations use merging and splitting of codes (lattice surgery).
     Transversal CNOT appears only as a future direction (p. 17, Sec. 1.3):
@@ -206,9 +219,11 @@ each phase by the question it answers, not by the procedure.
 
 ### ¶1 Role, methods, analysis (~90 words)
 
-- **Role:** I write and run all of the project's simulations and help design
-  the decoder rules, with Prof. Jiang and a collaborator, about 10 hours per
-  week with regular meetings.
+- **Role:** I write and run all of the project's simulations and design the
+  decoder rules with [collaborator] ([position]), about 10 hours per week,
+  meeting regularly with Prof. Jiang. State the split truthfully. Prof.
+  Jiang's own description was "doing all the simulations and thinking about
+  the designs" (transcript §7).
 - **Method:** simulate logical qubits protected by the toric code (a standard
   error-correcting code) and corrected by Lake's local decoder. In each trial
   the computer draws random errors, the decoder sees only the check results,
@@ -312,8 +327,8 @@ Two phases.
   history (as the summer designs did) or tell it when gates occur.
   *Milestone: complete results up to size 41: threshold estimates, how fast
   failures fall, and the memory trend.*
-- **Second half:** draft a manuscript with the group. *Milestone: manuscript
-  draft.*
+- **Second half:** draft a manuscript with [collaborator] and Prof. Jiang.
+  *Milestone: manuscript draft.*
 
 *Note:*
 
@@ -340,7 +355,8 @@ Two phases.
   hardware and decoder designers where to improve. Expectation, stated as one:
   the realistic model has relatively fewer measurement errors, so logarithmic
   memory may suffice.
-- Products: a manuscript draft with the group and documented simulation code.
+- Products: a manuscript draft with [collaborator] and Prof. Jiang, and
+  documented simulation code.
 
 ### Figure 1 (place directly after ¶2)
 
@@ -568,8 +584,9 @@ Footnotes, not counted.
       constant-resource decoders (§1 note).
 - [ ] Choose the font (Times New Roman or Aptos) before the final layout.
 - [ ] Verify: the Bluvstein citation; exact course titles and numbers.
-- [ ] Fill in: stipend-versus-grading hours; §3 point 3 (Prof. Chin's
-      group); the §4 story.
+- [ ] Fill in: [collaborator]'s name, spelled correctly (the meeting
+      transcript has "Rossoneri"), and position; stipend-versus-grading
+      hours; §3 point 3 (Prof. Chin's group); the §4 story.
 - [ ] If you will be away from campus during Winter or Spring, add the
       sentence the template requires. No human subjects, so no IRB statement.
 - [ ] Count body words only; end with "Word Count: N".
