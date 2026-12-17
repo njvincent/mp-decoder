@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t d" width="750" height="134" viewBox="0 0 750 134">
+  <title id="t">Failure rate after 39 gates</title>
+  <desc id="d">In the Autumn simulation, 8.1% of trials failed with the original memory, 1.9% with twice the memory and 2.1% with three times the memory.</desc>
+  <rect width="750" height="134" fill="#fff"/>
+  <g font-family="Aptos, Arial, sans-serif" font-size="19" fill="#172536">
+    <text x="232" y="33" text-anchor="end">Original memory</text>
+    <rect x="246" y="17" width="404.55" height="20" fill="#235E85"/>
+    <text x="660.55" y="33" font-weight="bold" fill="#152943">8.1%</text>
+    <text x="232" y="73" text-anchor="end">Twice the memory</text>
+    <rect x="246" y="57" width="95.75" height="20" fill="#235E85"/>
+    <text x="351.75" y="73" font-weight="bold" fill="#152943">1.9%</text>
+    <text x="232" y="113" text-anchor="end">Three times the memory</text>
+    <rect x="246" y="97" width="106.00" height="20" fill="#235E85"/>
+    <text x="362.00" y="113" font-weight="bold" fill="#152943">2.1%</text>
+  </g>
+  <path d="M246 7V127" stroke="#889DB0"/>
+</svg>
