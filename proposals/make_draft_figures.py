@@ -10,9 +10,9 @@ so the two fit side by side in a two-cell table between 1 in margins at 100% sca
 Fig. 1: failure rate against the hardware error rate p in the repeated-CNOT test (hub target, either sector, k = 5,
         N = L, decoder memory Z = ceil(0.75 L)) for L = 13, 19, 27, 39; shaded: the band of the 13/19, 19/27 and
         27/39 crossings.
-Fig. 2: threshold estimates (crossings of successive sizes, 68% intervals) for storage (memory, T = 2d) and the
-        repeated-CNOT test, both with Z = ceil(0.75 L), on a zero-based axis; above each gate bar, its ratio to the
-        storage bar.
+Fig. 2: thresholds from the crossing of the two largest sizes (27/39) for storage (memory, T = 2d)
+        and the repeated-CNOT test, both with Z = ceil(0.75 L), on a zero-based axis; above the gate bar, its ratio to
+        the storage bar.
 """
 from __future__ import annotations
 
@@ -25,7 +25,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.patches import Patch  # noqa: E402
 
 import make_autumn_figure as base  # noqa: E402  (style, palette, sizes; sets the Agg backend)
 from make_autumn_figure import BAND, CNOT, IDLE, INK, MUTED, OUT_DIR, PAIRS, RAMP, SIZES  # noqa: E402
@@ -78,30 +77,23 @@ def fig_threshold(a):
 
 
 def fig_storage_vs_gates(b):
-    """Fig. 2: storage and repeated-gate thresholds side by side for each pair of grid sizes compared."""
+    """Fig. 2: storage and repeated-gate thresholds from the crossing of the two largest grids, zero-based."""
     fig, ax = setup(left=0.40, right=0.04)
-    storage, gates = b["idle_proportional"]["crossings"], b["cnot_proportional"]["crossings"]
-    x = np.arange(len(PAIRS))
-    width, gap = 0.36, 0.03                                     # bar width; white gap between a pair's bars
-    for rows, colour, shift in ((storage, IDLE, -1), (gates, CNOT, +1)):
-        y = np.array([r["crossing_pct"] for r in rows])
-        err = np.array([y - [r["lo_pct"] for r in rows], [r["hi_pct"] for r in rows] - y])
-        ax.bar(x + shift * (width + gap) / 2, y, width, color=colour, lw=0, zorder=2,
-               yerr=err, error_kw=dict(ecolor=INK, elinewidth=0.7, capsize=1.6, capthick=0.7, zorder=3))
-    for xi, s, g in zip(x, storage, gates):
-        ratio = round(100 * g["crossing_pct"] / s["crossing_pct"])
-        ax.text(xi + (width + gap) / 2, g["hi_pct"] + 0.07, rf"{ratio}\%", ha="center", va="bottom", color=INK)
-    amp = r"\&"
-    ax.set_xticks(x, [f"{lo} {amp} {hi}" for lo, hi in PAIRS])
+    pair = "{}/{}".format(*PAIRS[-1])
+    rows = [next(r for r in b[key]["crossings"] if r["pair"] == pair) for key in ("idle_proportional", "cnot_proportional")]
+    y = np.array([r["crossing_pct"] for r in rows])
+    # 68% intervals are within 0.03 percentage points: thinner than the bar tops at this size, so not drawn
+    assert max(r["hi_pct"] - r["lo_pct"] for r in rows) < 0.06
+    x = np.arange(2)
+    ax.bar(x, y, 0.5, color=[IDLE, CNOT], lw=0, zorder=2)
+    ratio = round(100 * y[1] / y[0])
+    ax.text(1, y[1] + 0.09, rf"{ratio}\% of storage", ha="center", va="bottom", color=INK)
+    ax.set_xticks(x, ["storage only", "repeated gates"])
     ax.tick_params(axis="x", length=0)
-    ax.set_xlim(-0.55, len(PAIRS) - 0.45)
+    ax.set_xlim(-0.6, 1.6)
     ax.set_ylim(0, 3.3)
     ax.set_yticks([0, 1, 2, 3])
-    ax.set_xlabel("grid sizes compared")
     ax.set_ylabel(r"threshold (\%)")
-    handles = [Patch(facecolor=IDLE, lw=0, label="storage only"), Patch(facecolor=CNOT, lw=0, label="repeated gates")]
-    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5 + 0.18 / WIDTH, 1.0), ncol=2, frameon=False,
-               handlelength=0.9, handleheight=0.9, handletextpad=0.45, columnspacing=1.4, borderaxespad=0.15)
     save(fig, "fig2_storage_vs_gates")
 
 
