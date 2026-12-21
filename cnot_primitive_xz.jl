@@ -4,11 +4,11 @@ cnot_primitive_xz.jl
 Two-sector (X and Z) toric-code simulator for the local windowed
 message-passing decoder, with
 
-- noise rates in units of p, the two-qubit gate error rate:
+- noise rates in units of the scan parameter p:
   two-qubit depolarizing noise after each CNOT, total p2 = P2_RATIO p
   (default p), each non-identity Pauli p2/15; single-qubit depolarizing data
-  noise every round, total p1 = 0.1p (X, Y, Z each 0.1p/3); independent
-  measurement flips q = QRAT p (default p) on every X-type and Z-type
+  noise every round, total p1 = P1_RATIO p (default p/10, X, Y, Z each p1/3);
+  independent measurement flips q = QRAT p (default p) on every X-type and Z-type
   syndrome bit,
 - noisy transversal CNOT rounds: data noise, ideal CNOT, two-qubit
   depolarizing noise, measurement,
@@ -500,7 +500,7 @@ end
     apply_single_qubit_depolarizing!(block, p1, ctx, rng)
 
 Each data qubit (edge e) independently suffers X, Y, or Z with probability
-p1/3 each (the driver uses p1 = 0.1p): `x[e] ^= (X or Y)`,
+p1/3 each: `x[e] ^= (X or Y)`,
 `zdual[sigma(e)] ^= (Z or Y)`.
 """
 function apply_single_qubit_depolarizing!(b::LogicalBlock, p1, ctx::KernelContext, rng::AbstractRNG)
@@ -833,7 +833,7 @@ end
 # =============================================================================
 
 struct SimParams
-    p1::Float64            # single-qubit depolarizing total (0.1p)
+    p1::Float64            # single-qubit depolarizing total
     q::Float64
     p2::Float64
     gate_mode::Symbol      # :cnot or :idle
@@ -1048,7 +1048,8 @@ end
 Base.@kwdef struct XZConfig
     L::Int
     Z::Int
-    p::Float64                        # two-qubit gate error rate
+    p::Float64                        # scan parameter (default two-qubit gate error rate)
+    p1_ratio::Float64 = 0.1
     qrat::Float64 = 1.0
     p2_ratio::Float64 = 1.0
     r::Int = 3
@@ -1066,7 +1067,8 @@ Base.@kwdef struct XZConfig
     verbose::Bool = false
 end
 
-p1_of(cfg::XZConfig) = cfg.p / 10
+# Keep the historical floating-point result even when 0.1 is supplied explicitly.
+p1_of(cfg::XZConfig) = cfg.p1_ratio == 0.1 ? cfg.p / 10 : cfg.p * cfg.p1_ratio
 q_of(cfg::XZConfig) = cfg.p * cfg.qrat
 p2_of(cfg::XZConfig) = cfg.p * cfg.p2_ratio
 
@@ -1074,6 +1076,7 @@ function validate(cfg::XZConfig)
     cfg.L > 1 || error("L must be greater than 1")
     cfg.Z > 1 || error("Z must be at least 2")
     0 <= cfg.p <= 1 || error("p must lie in [0, 1]")
+    cfg.p1_ratio >= 0 && p1_of(cfg) <= 1 || error("p1 = p * P1_RATIO must lie in [0, 1]")
     cfg.qrat >= 0 && q_of(cfg) <= 1 || error("q = p * QRAT must lie in [0, 1]")
     cfg.p2_ratio >= 0 && p2_of(cfg) <= 1 || error("p2 = p * P2_RATIO must lie in [0, 1]")
     cfg.r > 0 || error("r must be positive")
@@ -1084,7 +1087,8 @@ function validate(cfg::XZConfig)
     cfg.stop_count in (:any, :hub) || error("STOP_COUNT must be any or hub")
     cfg.stop_mode != "trials" && cfg.acc_errors <= 0 && error("ACC_ERRORS must be positive")
     cfg.stop_mode != "failures" && cfg.max_trials <= 0 && error("MAX_TRIALS must be positive")
-    cfg.stop_mode != "trials" && cfg.p == 0 && cfg.qrat * cfg.p == 0 &&
+    cfg.stop_mode != "trials" && p1_of(cfg) == 0 && q_of(cfg) == 0 &&
+        (isempty(cfg.schedule.events) || p2_of(cfg) == 0) &&
         error("failure-based stopping cannot terminate at zero noise; use STOP_MODE=trials")
     return nothing
 end
@@ -1198,6 +1202,7 @@ function params_record(cfg::XZConfig)
         "Z" => cfg.Z,
         "p" => cfg.p,
         "p1" => p1_of(cfg),
+        "P1_RATIO" => cfg.p1_ratio,
         "q" => q_of(cfg),
         "qrat" => cfg.qrat,
         "p2" => p2_of(cfg),
@@ -1205,7 +1210,7 @@ function params_record(cfg::XZConfig)
         "r" => cfg.r,
         "GATE_MODE" => String(cfg.gate_mode),
         "CNOT_RULE" => String(cfg.rule),
-        "noise_model" => "p = two-qubit gate error rate: two-qubit depolarizing p2 = P2_RATIO p after each CNOT (each Pauli p2/15); single-qubit depolarizing p1 = 0.1p (X,Y,Z each p1/3); measurement flips q = QRAT p",
+        "noise_model" => "two-qubit depolarizing p2 = P2_RATIO p after each CNOT (each Pauli p2/15); single-qubit depolarizing p1 = P1_RATIO p (X,Y,Z each p1/3); measurement flips q = QRAT p",
         "total_rounds" => s.last_round,
         "CLEANUP_TIME" => cfg.cleanup_time,
         "stop_mode" => cfg.stop_mode,
@@ -1259,8 +1264,9 @@ function result_filename(cfg::XZConfig)
     stop_adj = cfg.stop_mode == "trials" ? "_trials$(cfg.max_trials)" :
                cfg.stop_mode == "failures" ? "$(fail_tag)$(cfg.acc_errors)" :
                "$(fail_tag)$(cfg.acc_errors)cap$(cfg.max_trials)"
+    p1_tag = cfg.p1_ratio == 0.1 ? "" : "_P1r$(cfg.p1_ratio)"
     return "2d_XZ_$(s.name)_$(cfg.rule)_$(cfg.gate_mode)_p$(round(cfg.p, sigdigits=4))" *
-           "_qrat$(cfg.qrat)_P2r$(cfg.p2_ratio)_L$(cfg.L)_Z$(cfg.Z)$(sched_adj)$(stop_adj).txt"
+           "_qrat$(cfg.qrat)_P2r$(cfg.p2_ratio)$(p1_tag)_L$(cfg.L)_Z$(cfg.Z)$(sched_adj)$(stop_adj).txt"
 end
 
 # =============================================================================
@@ -1303,6 +1309,7 @@ function config_from_env(env=ENV)
     return XZConfig(
         L=L, Z=Z,
         p=parse(Float64, get(env, "PVAL", "0.01")),
+        p1_ratio=parse(Float64, get(env, "P1_RATIO", "0.1")),
         qrat=parse(Float64, get(env, "QRAT", "1")),
         p2_ratio=parse(Float64, get(env, "P2_RATIO", "1")),
         r=parse(Int, get(env, "RVAL", "3")),

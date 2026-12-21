@@ -1,6 +1,6 @@
 # mp-decoder Implementation Documentation
 
-Last updated: 2026-11-10
+Last updated: 2026-12-21
 
 This document describes the implemented Julia behavior, with emphasis on state
 ownership, update order, and classical overhead. The Markdown paper notes
@@ -1169,13 +1169,13 @@ frame snapshots, and scan scripts are implemented.
 
 #### 4.6.2 Noise model and round order
 
-Convention (since 2026-11-17): `p` is the two-qubit gate error rate. All rates
-are set from `PVAL = p`:
+The scan parameter `PVAL = p` equals the two-qubit gate error rate when
+`P2_RATIO = 1`. The hybrid driver uses the following rates.
 
 | Channel | Total probability | Per Pauli |
 | --- | --- | --- |
 | two-qubit depolarizing after each CNOT | `p2 = P2_RATIO * p` (default `P2_RATIO = 1`: `p`) | `p2/15` |
-| single-qubit depolarizing, every round | `p1 = p/10` (fixed factor, `p1_of`) | `p1/3 = 0.1p/3` |
+| single-qubit depolarizing, every round | `p1 = P1_RATIO * p` (default `P1_RATIO = 0.1`) | `p1/3` |
 | measurement flip, every syndrome bit | `q = QRAT * p` (default `QRAT = 1`: `p`, the two-qubit gate error rate) | - |
 
 One ordinary round of a live block:
@@ -1186,9 +1186,15 @@ One ordinary round of a live block:
 3. measure each sector: legacy steps 8-10 (`measure_and_insert!`), with
    Bernoulli(`q`) flips on every syndrome bit.
 
-Per sector, the data flip rate is `2p1/3 = p/15` per round (X and Z flips
-correlated, `P(both) = p1/3`) and the measurement flip rate is `q`. At the same
-`p`, the per-sector data rate is 1/15 of the X-only drivers' rate.
+The ordinary data flip rate in each sector is `η = 2p1/3` per round. X and Z
+flips are correlated with `P(both) = p1/3`. At the default ratio, `p1_of`
+still divides by ten to preserve the previous floating-point result and
+`η = p/15`. At `P1_RATIO = 1.5` and `QRAT = 1`, each sector has the X-only
+baseline's marginal rates `η = q = p`. The two-sector block failure rate
+includes failures in either sector. Use only `hub_x_failures` for the
+baseline check. All ratios must be nonnegative and all probabilities in
+`[0,1]`. Failure-based stopping rejects zero effective noise, including
+memory with `P1_RATIO = QRAT = 0` even if `p2 > 0`.
 
 Previous convention, used by every result in Sections 5.2.8-5.2.10
 (`results/cnot_primitive_xz/{stage1,hub,memory}/`): `p` was the single-qubit
@@ -1318,11 +1324,13 @@ reproduces the run.
 Each result file has a `### data ###` section (`Ft = 1 - fail_rate`,
 `fail_rate`, the counts above) and a `### params ###` section (all parameters,
 the resolved schedule, the seed). Files are named
-`2d_XZ_<schedule>_<rule>_<gate>_p<p>_qrat<r>_P2r<r>_L<L>_Z<Z><schedule tag><stop tag>.txt`;
-the stop tag starts with `_hubfail` instead of `_fail` when `STOP_COUNT=hub`.
+`2d_XZ_<schedule>_<rule>_<gate>_p<p>_qrat<r>_P2r<r>_L<L>_Z<Z><schedule tag><stop tag>.txt`.
+A nondefault `P1_RATIO` inserts `_P1r<ratio>` immediately before `_L`.
+The record always contains the ratio and resolved `p1`. The stop tag
+starts with `_hubfail` instead of `_fail` when `STOP_COUNT=hub`.
 
 Environment variables: `SCHEDULE` (`memory`, `consecutive`, or `hub`), `LVAL`,
-`LOGZ`, `ZVAL`, `PVAL`, `QRAT`, `P2_RATIO`, `RVAL`, `GATE_MODE`, `CNOT_RULE`
+`LOGZ`, `ZVAL`, `PVAL`, `P1_RATIO`, `QRAT`, `P2_RATIO`, `RVAL`, `GATE_MODE`, `CNOT_RULE`
 (`primitive`), `TVAL` (default `L`), `MEMORY_ROUNDS`, `CNOT_INTERVALS`
 (default `TVAL,TVAL`), `HUB_ROLE`, `CLEANUP_TIME`, `STOP_MODE`, `STOP_COUNT`, `ACC_ERRORS`,
 `MAX_TRIALS`, `TRIAL_PARALLEL`, `SEED`, `OUTPUT_FILE` or `OUTPUT_DIR`,
@@ -1369,6 +1377,72 @@ the largest live set (`N+1` blocks for `consecutive`). Each round costs
 (live blocks) x 2 lanes x `U_block`.
 
 
+
+#### 4.6.8 Hybrid noise diagnostics
+
+[`noise_ablation.jl`](../noise_ablation.jl) runs the six fixed-trial
+configurations for [the December 11 diagnostics](../plans/meeting_12_11_plan.md#3-hybrid-diagnostics).
+It calls the same simulator for every point, with synchronous updates,
+`r = 3`, the primitive rule and up to `2L` ideal cleanup rounds. It sets
+the physical ratios and schedule directly from the run name.
+
+| Run | Schedule | `P1_RATIO` | `QRAT` | `q/η` |
+| --- | --- | ---: | ---: | ---: |
+| M1check | Memory, `T = L` | 1.5 | 1 | 1 |
+| M1 | Memory, `T = 2L` | 1.5 | 1 | 1 |
+| M1.5 | Memory, `T = 2L` | 1 | 1 | 1.5 |
+| M15 | Memory, `T = 2L` | 0.1 | 1 | 15 |
+| Hprev | Target hub | 0.1 | 0.1 | 1.5 |
+| Hhom | Target hub | 1 | 1 | 1.5 |
+
+Both hub runs use `d = N = L`, gap 5, frame tracking and `p2 = p`.
+Matching `p_prev = 10 p_hom` holds ordinary data and measurement noise
+fixed. The measurement-ratio study compares the three memory runs at
+`T = 2L`. The hub lasts `8L - 5` rounds, so M1.5 provides a reference
+for the trend at fixed aspect ratio, without matching duration.
+
+From the repository root, these commands preview an array, run a local
+grid and analyze the pilot, respectively.
+
+```bash
+L_LIST="19 29" NREPEATS=10 bash jobs/cnot_primitive_xz_noise_ablation.sh Hprev --dry-run
+BATCH=example L_LIST="5 7" P_LIST="0.013 0.015 0.017" TOTAL_TRIALS=200 julia --startup-file=no --threads=4 noise_ablation.jl M1
+python notebooks/noise_ablation.py --batch pilot
+```
+
+- `L_LIST` defaults to 5, 7, 11 or to 5, 7, 13, 19 for M1check.
+  `P_LIST` overrides each run's grid in its own `p` units. `DEPTH` accepts
+  `default`, `linear` (the larger of default and `ceil(L/2)`) or `both`.
+  Shared depths run once. `NREPEATS` splits `TOTAL_TRIALS` (default 20,000)
+  exactly. The seed depends on `SEED_BASE` (default 12112026), run, size,
+  depth, rate and repeat. Change `SEED_BASE` for independent additional
+  trials at an existing point. Keep Julia version and worker count fixed
+  to reproduce counts.
+- Files go under `results/cnot_primitive_xz/p_2q/noise_ablation/<run>/<BATCH>/`
+  with `BATCH=scan` by default. Existing output paths are rejected.
+  The shell launcher submits one array per invocation without `--dry-run`.
+  It uses one task per point and repeat, 8 CPUs, 8 hours and at most 20
+  concurrent tasks by default. Adjust `NREPEATS` using RCC timings before
+  large runs. Use separate size or rate lists to stay below 1,000 tasks.
+- [The analysis script](../notebooks/noise_ablation.py) uses the notebook
+  Python environment. It selects one batch and one depth rule (`--linear`
+  for the linear rule), filters to the plan's prime sizes unless `--sizes`
+  overrides them, and sums counts from independent repeats. It checks
+  schedule, noise, depth, cleanup and fixed-trial metadata. It rejects
+  duplicate seeds at the same point. By default it also reads compatible
+  M1.5, M15 and Hprev results from Sections 5.2.10, 5.2.18 and 5.2.9,
+  converting only old Hprev scan rates by a factor of ten. `--no-archive`
+  excludes these. The X-only reference comes from the fixed-trial
+  `results/baseline/ft/buffer_scan/update_1L_cleanup_2L_buffer_1xlog1.5L` grid.
+- `--output <new-directory>` saves counts and rates, matched comparisons,
+  crossings and a figure. CSV probabilities are fractions. For adjacent
+  available sizes, use common grid points below 7/8 of saturation in
+  both sizes (15/16 for blocks and 3/4 for sectors). Interpolate the last
+  positive-to-nonpositive change of smaller minus larger failure rate.
+  As in the hub drift notebook, resample binomial counts 400 times and
+  report the 16th and 84th percentiles. Bounds outside the grid appear
+  as signed infinities in CSV, unresolved estimates as NaN. Neighboring
+  crossings share a size and their errors are correlated.
 
 ## 5. Comparison and Evidence
 
@@ -2230,6 +2304,16 @@ Z      default    3.026   2.802   2.602   2.329
 - Not yet tested: 10^5 trials per point on 2.6-3.1% at `a = 0.75` for
   `L = 19-39` (about 700 CPU-h), which would test for a residual drift of the
   hub's size; `L = 55` (about 850 CPU-h at `a = 0.5`); `T = d`.
+
+#### 5.2.19 Hybrid noise pilot, December 21
+
+The [pilot report](../results/cnot_primitive_xz/p_2q/noise_ablation/analysis/pilot/README.md)
+compares 696,400 new local trials with archived counts. At `T = L`, the
+M1 X-sector crossings were 1.49% and 1.47%. The high-measurement-noise
+memory crossings fell over successive prime size pairs. Neither hub
+series showed a downward trend over the two pairs available for both.
+Larger sizes and more Hhom trials are needed to measure residual gate
+effects. No circuit-level extraction was used.
 
 ## 6. Validation and Operational Caveats
 

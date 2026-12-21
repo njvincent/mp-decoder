@@ -987,6 +987,9 @@ def parse_result_file(path: str | Path) -> dict:
             values[key] = raw[1:-1]
         elif raw in ("true", "false"):
             values[key] = raw == "true"
+        elif key == "seed" and raw.isdecimal():
+            # Julia writes UInt64 seeds in decimal. Float64 loses low bits.
+            values[key] = int(raw)
         else:
             try:
                 values[key] = float(raw)
@@ -1012,6 +1015,8 @@ def load_hub_records(data_dir: str | Path, pattern: str = "2d_XZ_hub_*.txt") -> 
             groups[key] = dict(rec, files=1)
             continue
         acc = groups[key]
+        if any(rec.get(k) != acc.get(k) for k in ("p1", "q", "p2", "Z", "CLEANUP_TIME", "HUB_ROLE", "GATE_MODE")):
+            raise ValueError(f"Incompatible hub runs at {key} in {path}. Select a single noise and depth setting.")
         acc["files"] += 1
         for name, value in rec.items():
             if name in _HUB_COUNT_KEYS or name.endswith("_failures") or name.endswith("_by_index"):

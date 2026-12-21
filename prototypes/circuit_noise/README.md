@@ -2,14 +2,18 @@
 
 Status: **prototype, not integrated.** It was written and validated on
 2026-12-14 in a scratch folder and copied here on 2026-12-15. The main driver
-`cnot_primitive_xz.jl` is unchanged, and `docs/implementation.md` does not
-describe this model yet.
+`cnot_primitive_xz.jl` still uses hybrid noise.
 
 It implements the circuit-level noise model of `plans/meeting_12_11_plan.md`
 §5. Each round runs the four-layer syndrome-extraction circuit with Fowler et
 al.'s zig-zag CNOT order (§5.1-5.2). Every CNOT, whether in extraction or
 transversal, is followed by two-qubit depolarizing noise of total `p`. Every
 outcome flips with probability `q` (§5.1).
+
+The December 21 hybrid diagnostics added `P1_RATIO` to the main driver.
+The archived patch below targets the original driver at `48e3a47b`.
+It no longer applies directly to the working tree. The standalone circuit
+prototype remains runnable.
 
 The patch follows §5.4:
 
@@ -23,7 +27,7 @@ The patch follows §5.4:
 
 | File | Content |
 | --- | --- |
-| `circuit_prototype.diff` | The patch, +121/-7 lines, against `cnot_primitive_xz.jl` at commit `48e3a47b`. That file is unchanged through `a7f84300`. From the repo root, `git apply prototypes/circuit_noise/circuit_prototype.diff` patches the main driver in place. |
+| `circuit_prototype.diff` | The patch, +121/-7 lines, against `cnot_primitive_xz.jl` at commit `48e3a47b`. That file is unchanged through `a7f84300`. |
 | `cnot_primitive_xz_circ.jl` | The patched driver (base plus diff). |
 | `test_correctness.jl` | Validation checks; see below. It includes `../../cnot_primitive_xz.jl` as the unpatched reference. |
 | `test_perf.jl` | Cost of extraction relative to decoding, whole-trial cost relative to hybrid mode, and threaded repeatability. |
@@ -100,7 +104,7 @@ julia --startup-file=no --threads=4 prototypes/circuit_noise/cnot_primitive_xz_c
    compares against `cnot_primitive_xz.jl`, which becomes the patched version
    afterwards. To rerun it later, point `Orig` at
    `git show 48e3a47b:cnot_primitive_xz.jl`.
-2. Apply the diff to `cnot_primitive_xz.jl`.
+2. Port the circuit portions of the diff to `cnot_primitive_xz.jl` and reconcile the model-specific defaults with the existing hybrid `P1_RATIO`.
 3. Make the loaders in `notebooks/analysis_utils.py` accept the `_circ` and
    `_P1r` tags.
 4. Have the scan scripts pass `NOISE_MODEL` and `P1_RATIO` through.

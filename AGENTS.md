@@ -75,8 +75,8 @@ sections and the existing implementation.
   - Single-gate history-preserving CNOT prototypes (X sector only).
 - `projects/mp-decoder/cnot_primitive_xz.jl`
   - Both error sectors per block, single-qubit depolarizing noise, measurement
-    noise, noisy CNOT rounds (two-qubit depolarizing; `p` is the two-qubit
-    gate error rate, single-qubit noise `0.1p`, `q = p`), and
+    noise, noisy CNOT rounds (defaults `p2 = q = p` and
+    `p1 = P1_RATIO × p` with `P1_RATIO = 0.1`), and
     the primitive rule mirrored per sector. It has a schedule engine
     (`memory`, `consecutive`, `hub`), logical-frame snapshots for own-fault
     counts, and a non-allocating kernel that is bit-exact against legacy
@@ -88,6 +88,11 @@ sections and the existing implementation.
     `hub_initial_scan_summary` in `notebooks/analysis_utils.py` locates the
     threshold). `jobs/` holds shell scripts only; local runs call the driver
     directly.
+- `projects/mp-decoder/noise_ablation.jl`
+  - December 11 hybrid diagnostic grids. Use
+    `jobs/cnot_primitive_xz_noise_ablation.sh` for Slurm and
+    `notebooks/noise_ablation.py` for checked archive reuse and crossings.
+    See `docs/implementation.md` §§4.6.8 and 5.2.19.
 - `projects/mp-decoder/2d_windowed_history_visualizer.py`
   - History visualization support.
 - `projects/mp-decoder/2d_cnot_sheetcopy_visualizer.js`
