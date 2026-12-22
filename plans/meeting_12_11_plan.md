@@ -321,5 +321,5 @@ before implementation, then compare against the unchanged decoder.
    8 hours each), stagger submissions within the 1,000-task limit and
    notify Liang before using more than about 10% of the allocation.
 5. Write only to new subdirectories under
-   `results/cnot_primitive_xz/p_2q/noise_ablation/<ID>/` for hybrid runs
+   `results/cnot_primitive_xz/p_2q/noise_ratio/<ID>/` for hybrid runs
    and `results/cnot_primitive_xz/circuit/` for circuit runs.

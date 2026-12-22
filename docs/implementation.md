@@ -1380,11 +1380,11 @@ the largest live set (`N+1` blocks for `consecutive`). Each round costs
 
 #### 4.6.8 Hybrid noise diagnostics
 
-[`noise_ablation.jl`](../noise_ablation.jl) runs the six fixed-trial
-configurations for [the December 11 diagnostics](../plans/meeting_12_11_plan.md#3-hybrid-diagnostics).
-It calls the same simulator for every point, with synchronous updates,
-`r = 3`, the primitive rule and up to `2L` ideal cleanup rounds. It sets
-the physical ratios and schedule directly from the run name.
+[`jobs/cnot_primitive_xz_noise_ratio_scan.sh`](../jobs/cnot_primitive_xz_noise_ratio_scan.sh)
+defines the six fixed-trial grids for [the December 11 diagnostics](../plans/meeting_12_11_plan.md#3-hybrid-diagnostics).
+The run name selects the noise ratios and schedule. Each point calls
+[`cnot_primitive_xz.jl`](../cnot_primitive_xz.jl) with synchronous updates,
+`r = 3`, the primitive rule and up to `2L` ideal cleanup rounds.
 
 | Run | Schedule | `P1_RATIO` | `QRAT` | `q/η` |
 | --- | --- | ---: | ---: | ---: |
@@ -1401,15 +1401,21 @@ fixed. The measurement-ratio study compares the three memory runs at
 `T = 2L`. The hub lasts `8L - 5` rounds, so M1.5 provides a reference
 for the trend at fixed aspect ratio, without matching duration.
 
-From the repository root, these commands preview an array, run a local
-grid and analyze the pilot, respectively.
+From the repository root, preview the Hprev grid or run a small M1 grid locally.
 
 ```bash
-L_LIST="19 29" NREPEATS=10 bash jobs/cnot_primitive_xz_noise_ablation.sh Hprev --dry-run
-BATCH=example L_LIST="5 7" P_LIST="0.013 0.015 0.017" TOTAL_TRIALS=200 julia --startup-file=no --threads=4 noise_ablation.jl M1
-python notebooks/noise_ablation.py --batch pilot
+job=jobs/cnot_primitive_xz_noise_ratio_scan.sh
+L_LIST="19 29" NREPEATS=10 bash "$job" Hprev --dry-run
+BATCH=example L_LIST="5 7" P_LIST="0.013 0.015 0.017" TOTAL_TRIALS=200 THREADS_PER_TASK=4 bash "$job" M1 --local
 ```
 
+- On RCC, `bash "$job" Hprev` submits one array for the selected grid.
+  For direct `sbatch`, create `logs/` first and use **one-based** indices,
+  from 1 through the number printed by `bash "$job" Hprev --count` with
+  the same environment. The order is size, depth, rate, then repeat.
+  Each task uses 8 CPUs and an 8-hour limit by default. The shell submission
+  wrapper limits concurrency to 20 tasks by default. Split large grids
+  by size or rate to stay below 1,000 tasks per array.
 - `L_LIST` defaults to 5, 7, 11 or to 5, 7, 13, 19 for M1check.
   `P_LIST` overrides each run's grid in its own `p` units. `DEPTH` accepts
   `default`, `linear` (the larger of default and `ceil(L/2)`) or `both`.
@@ -1418,17 +1424,17 @@ python notebooks/noise_ablation.py --batch pilot
   depth, rate and repeat. Change `SEED_BASE` for independent additional
   trials at an existing point. Keep Julia version and worker count fixed
   to reproduce counts.
-- Files go under `results/cnot_primitive_xz/p_2q/noise_ablation/<run>/<BATCH>/`
-  with `BATCH=scan` by default. Existing output paths are rejected.
-  The shell launcher submits one array per invocation without `--dry-run`.
-  It uses one task per point and repeat, 8 CPUs, 8 hours and at most 20
-  concurrent tasks by default. Adjust `NREPEATS` using RCC timings before
-  large runs. Use separate size or rate lists to stay below 1,000 tasks.
-- [The analysis script](../notebooks/noise_ablation.py) uses the notebook
-  Python environment. It selects one batch and one depth rule (`--linear`
-  for the linear rule), filters to the plan's prime sizes unless `--sizes`
-  overrides them, and sums counts from independent repeats. It checks
-  schedule, noise, depth, cleanup and fixed-trial metadata. It rejects
+- Files go under `results/cnot_primitive_xz/p_2q/noise_ratio/<run>/<BATCH>/`
+  with `BATCH=scan` by default. `OUTPUT_DIR` overrides the root before
+  `<run>/<BATCH>/`. Existing output paths are rejected. Use `--dry-run`
+  to list the paths even when the results already exist.
+- [The analysis notebook](../notebooks/cnot_primitive_xz_noise_ratio_analysis.ipynb)
+  opens on the local pilot. For a command-line report, run
+  `python notebooks/noise_ratio.py --batch pilot` in the notebook environment.
+  [The shared analysis code](../notebooks/noise_ratio.py) selects one batch
+  and one depth rule (`--linear` for the linear rule). It sums counts from
+  independent repeats at the plan's prime sizes or those given by `--sizes`.
+  It checks schedule, noise, depth, cleanup and fixed-trial metadata. It rejects
   duplicate seeds at the same point. By default it also reads compatible
   M1.5, M15 and Hprev results from Sections 5.2.10, 5.2.18 and 5.2.9,
   converting only old Hprev scan rates by a factor of ten. `--no-archive`
@@ -2307,7 +2313,7 @@ Z      default    3.026   2.802   2.602   2.329
 
 #### 5.2.19 Hybrid noise pilot, December 21
 
-The [pilot report](../results/cnot_primitive_xz/p_2q/noise_ablation/analysis/pilot/README.md)
+The [pilot report](../results/cnot_primitive_xz/p_2q/noise_ratio/analysis/pilot/README.md)
 compares 696,400 new local trials with archived counts. At `T = L`, the
 M1 X-sector crossings were 1.49% and 1.47%. The high-measurement-noise
 memory crossings fell over successive prime size pairs. Neither hub

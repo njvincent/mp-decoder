@@ -86,12 +86,13 @@ sections and the existing implementation.
     `jobs/cnot_primitive_xz_hub_full_scan.sh` (Slurm, full scan) and
     `jobs/cnot_primitive_xz_hub_initial_scan.sh` (Slurm, coarse initial scan per gap;
     `hub_initial_scan_summary` in `notebooks/analysis_utils.py` locates the
-    threshold). `jobs/` holds shell scripts only; local runs call the driver
-    directly.
-- `projects/mp-decoder/noise_ablation.jl`
-  - December 11 hybrid diagnostic grids. Use
-    `jobs/cnot_primitive_xz_noise_ablation.sh` for Slurm and
-    `notebooks/noise_ablation.py` for checked archive reuse and crossings.
+    threshold). `jobs/` holds shell scripts only. Local single-point runs
+    call the driver directly.
+  - December 11 hybrid diagnostics use the same driver.
+    `jobs/cnot_primitive_xz_noise_ratio_scan.sh` defines the memory and hub
+    grids for Slurm and local runs. Analyze them in
+    `notebooks/cnot_primitive_xz_noise_ratio_analysis.ipynb` or use
+    `notebooks/noise_ratio.py` for the command-line report.
     See `docs/implementation.md` §§4.6.8 and 5.2.19.
 - `projects/mp-decoder/2d_windowed_history_visualizer.py`
   - History visualization support.

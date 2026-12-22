@@ -1,4 +1,4 @@
-"""December 11 hybrid diagnostics. Run from the project root with --batch pilot."""
+"""Analysis helpers and CLI for cnot_primitive_xz_noise_ratio_analysis.ipynb."""
 import argparse
 import csv
 import math
@@ -12,7 +12,7 @@ from analysis_utils import P_MAX_BLOCK, P_MAX_SECTOR, last_crossing, parse_resul
 
 RESULTS = Path(__file__).resolve().parents[1] / "results"
 XZ = RESULTS / "cnot_primitive_xz"
-ROOT = XZ / "p_2q/noise_ablation"
+ROOT = XZ / "p_2q/noise_ratio"
 BASELINE = RESULTS / "baseline/ft/buffer_scan/update_1L_cleanup_2L_buffer_1xlog1.5L"
 ARCHIVE = {
     "M1.5": XZ / "memory/T2d",
@@ -197,7 +197,7 @@ def show_percent(v, left, right):
     return f"{100*v:.3f}"
 
 
-def plot_crossings(estimates, path, linear):
+def plot_crossings(estimates, path=None, linear=False):
     """Compare changes within a series, keeping each panel in physical units."""
     import matplotlib.pyplot as plt
     from matplotlib.ticker import MaxNLocator
@@ -244,11 +244,14 @@ def plot_crossings(estimates, path, linear):
             ax.legend(ncol=2, frameon=False, fontsize=8, loc="upper right")
     fig.text(.07, .045, "ρ = q/η. Memory runs use T = 2L unless marked. Vertical scales vary by panel. * Unresolved interval.",
              color="#405469", fontsize=10)
+    if path is None:
+        return fig
     fig.savefig(path, dpi=160)
     plt.close(fig)
 
 
 def report(scans, linear, output=None):
+    """Print the scan summary and return the crossing and matched-point rows."""
     check = scans.get("M1check")
     if check:
         scans["X-only"] = load_baseline(check, linear)
@@ -284,6 +287,7 @@ def report(scans, linear, output=None):
                                             lineterminator="\n")
                     writer.writeheader()
                     writer.writerows(rows)
+    return estimates, pairs
 
 
 if __name__ == "__main__":

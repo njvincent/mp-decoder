@@ -85,11 +85,12 @@ shared by both hub runs, and Hhom has 800 trials per point.
   4%. New trials use Julia 1.12.6 with four threads. Treat the recorded
   elapsed times as local wall times only. Several runs had long pauses.
 
-Reproduce the analysis from the project root in the notebook Python
-environment. The optional output path must be new.
+Open the [XZ noise ratio notebook](../../../../../../notebooks/cnot_primitive_xz_noise_ratio_analysis.ipynb)
+with its default settings or reproduce the analysis from the project root
+in the notebook Python environment. The optional output path must be new.
 
 ```bash
-python notebooks/noise_ablation.py --batch pilot
+python notebooks/noise_ratio.py --batch pilot
 ```
 
 The following commands reproduce the local grids under a separate batch
@@ -97,8 +98,8 @@ name. They use the original seeds, so the resulting trials are duplicates
 of the pilot and should be analyzed separately.
 
 ```bash
-export BATCH=pilot_replay
-pilot_run() { julia --startup-file=no --threads=4 noise_ablation.jl "$1"; }
+export BATCH=pilot_replay THREADS_PER_TASK=4
+pilot_run() { bash jobs/cnot_primitive_xz_noise_ratio_scan.sh "$1" --local; }
 L_LIST="5 7 13" P_LIST="0.013 0.014 0.015 0.016 0.017" TOTAL_TRIALS=8000 pilot_run M1check
 L_LIST="5 7" P_LIST="0.013 0.014 0.015 0.016 0.017" TOTAL_TRIALS=12000 SEED_BASE=12112027 pilot_run M1check
 L_LIST="5 7 11" P_LIST="0.012 0.013 0.014 0.015 0.016 0.017" TOTAL_TRIALS=5000 pilot_run M1
