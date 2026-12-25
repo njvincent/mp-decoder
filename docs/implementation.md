@@ -1429,11 +1429,13 @@ BATCH=example L_LIST="5 7" P_LIST="0.013 0.015 0.017" TOTAL_TRIALS=200 THREADS_P
   `<run>/<BATCH>/`. Existing output paths are rejected. Use `--dry-run`
   to list the paths even when the results already exist.
 - [The analysis notebook](../notebooks/cnot_primitive_xz_noise_ratio_analysis.ipynb)
-  opens on the local pilot. For a command-line report, run
-  `python notebooks/noise_ratio.py --batch pilot` in the notebook environment.
+  opens on the RCC scan with the X-only pilot check shown separately.
+  Run `python notebooks/noise_ratio.py --batch rcc1` in the notebook
+  environment for the command-line report. Use `--batch pilot` for the pilot.
   [The shared analysis code](../notebooks/noise_ratio.py) selects one batch
   and one depth rule (`--linear` for the linear rule). It sums counts from
-  independent repeats at the plan's prime sizes or those given by `--sizes`.
+  independent repeats at the 12 odd primes from 3 to 41 or the sizes given
+  by `--sizes`. The raw `L = 2` files remain outside the default analysis.
   It checks schedule, noise, depth, cleanup and fixed-trial metadata. It rejects
   duplicate seeds at the same point. By default it also reads compatible
   M1.5, M15 and Hprev results from Sections 5.2.10, 5.2.18 and 5.2.9,
@@ -1441,14 +1443,23 @@ BATCH=example L_LIST="5 7" P_LIST="0.013 0.015 0.017" TOTAL_TRIALS=200 THREADS_P
   excludes these. The X-only reference comes from the fixed-trial
   `results/baseline/ft/buffer_scan/update_1L_cleanup_2L_buffer_1xlog1.5L` grid.
 - `--output <new-directory>` saves counts and rates, matched comparisons,
-  crossings and a figure. CSV probabilities are fractions. For adjacent
+  crossings and figures. CSV probabilities are fractions. For adjacent
   available sizes, use common grid points below 7/8 of saturation in
-  both sizes (15/16 for blocks and 3/4 for sectors). Interpolate the last
+  both sizes (15/16 for blocks, 3/4 for sectors, 1 for any control
+  failing in a trial). Interpolate the last
   positive-to-nonpositive change of smaller minus larger failure rate.
   As in the hub drift notebook, resample binomial counts 400 times and
   report the 16th and 84th percentiles. Bounds outside the grid appear
   as signed infinities in CSV, unresolved estimates as NaN. Neighboring
   crossings share a size and their errors are correlated.
+- Crossing tables retain the last crossing and record its sampled bracket,
+  the number of downward changes, a subsequent reversal and whether the
+  bracket exceeds twice the median spacing of the retained grid. Plots
+  use dashed brackets for wide gaps and crosses for reversals.
+  `wide_crossings.csv` compares 7/13, 13/19, 19/29 and 29/41. Relative
+  plots divide each block crossing and its bounds by the measured 7/13
+  value. `fixed_rates.csv` follows the sampled rate nearest each run's
+  13/19 block crossing.
 
 ## 5. Comparison and Evidence
 
@@ -2318,8 +2329,19 @@ compares 696,400 new local trials with archived counts. At `T = L`, the
 M1 X-sector crossings were 1.49% and 1.47%. The high-measurement-noise
 memory crossings fell over successive prime size pairs. Neither hub
 series showed a downward trend over the two pairs available for both.
-Larger sizes and more Hhom trials are needed to measure residual gate
-effects. No circuit-level extraction was used.
+The pilot used hybrid noise. Section 5.2.20 extends it to larger sizes.
+
+#### 5.2.20 Hybrid noise ratio scan through L = 41
+
+The [RCC report](../results/cnot_primitive_xz/p_2q/noise_ratio/analysis/rcc1/README.md)
+covers the 12 odd prime sizes from 3 through 41 at default depth. The 1,373
+selected RCC files and compatible archived data give 26,800,000 trials across 864
+points. The block crossings fall from 7/13 to 29/41 by 20.1% for M1,
+21.0% for M1.5 and 19.1% for M15. The adjacent prime pairs fluctuate
+as depth changes. Hprev's target crossing falls by 25.5% over the same
+wide pairs. Hprev fails more often at all 36 matched points. Hhom's last
+two wide pairs cross in the unsampled interval from p = 0.75% to 1.10%,
+so the relative drift of the two hubs remains uncertain.
 
 ## 6. Validation and Operational Caveats
 
